@@ -133,9 +133,11 @@ void AAnimeLifeCharacter::PerformInteraction()
         switch (Spot->SpotType)
         {
         case EAnimeLifeSpotType::Work:
-            if (Now - LastWorkTime >= 15.f)
+            if (Energy < 20) ClientInteractionFeedback(TEXT("Too tired to work. Find the rest spot."));
+            else if (Now - LastWorkTime >= 15.f)
             {
                 Coins += bOwnsCafe ? 65 : 35;
+                Energy = FMath::Max(0, Energy - 20);
                 LastWorkTime = Now;
                 ClientInteractionFeedback(FString::Printf(TEXT("Work completed: +%d coins"), bOwnsCafe ? 65 : 35));
             }
@@ -145,6 +147,10 @@ void AAnimeLifeCharacter::PerformInteraction()
             if (bOwnsHome) ClientInteractionFeedback(TEXT("You already own a home."));
             else if (Coins < 100) ClientInteractionFeedback(TEXT("A home costs 100 coins."));
             else { Coins -= 100; bOwnsHome = true; ClientInteractionFeedback(TEXT("Congratulations! Home purchased.")); }
+            break;
+        case EAnimeLifeSpotType::Rest:
+            if (Energy >= 100) ClientInteractionFeedback(TEXT("You are already fully rested."));
+            else { Energy = 100; ClientInteractionFeedback(TEXT("Rested! Energy restored to 100.")); }
             break;
         case EAnimeLifeSpotType::Cafe:
             if (bOwnsCafe) ClientInteractionFeedback(TEXT("You already own a cafe."));
@@ -190,6 +196,7 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
                 {
                 case EAnimeLifeSpotType::Work: Nearby = TEXT("E: Work (+35 coins, +65 with cafe; 15s cooldown)"); break;
                 case EAnimeLifeSpotType::Home: Nearby = bOwnsHome ? TEXT("Your home") : TEXT("E: Buy home (100 coins)"); break;
+                case EAnimeLifeSpotType::Rest: Nearby = TEXT("E: Rest (restore energy)"); break;
                 case EAnimeLifeSpotType::Cafe: Nearby = bOwnsCafe ? TEXT("Your cafe") : TEXT("E: Buy cafe (160 coins)"); break;
                 }
             }
@@ -203,9 +210,9 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
     const int32 Day = WorldState ? WorldState->DayNumber : 1;
     const float Hour = WorldState ? WorldState->TimeOfDay : 8.f;
     const FString Status = FString::Printf(
-        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Home: %s | Cafe: %s\\nWASD move | Mouse look | Space jump | Shift sprint\\n%s"),
+        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Energy: %d | Home: %s | Cafe: %s\\nWASD move | Mouse look | Space jump | Shift sprint\\n%s"),
         Day, FMath::FloorToInt(Hour), FMath::FloorToInt(FMath::Frac(Hour) * 60.f),
-        Coins, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"), *Nearby);
+        Coins, Energy, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"), *Nearby);
     GEngine->AddOnScreenDebugMessage(1001, 0.05f, FColor::Cyan, Status);
     if (GetWorld()->GetTimeSeconds() < InteractionFeedbackUntil)
         GEngine->AddOnScreenDebugMessage(1002, 0.05f, FColor::Yellow, InteractionFeedback);
@@ -215,6 +222,7 @@ void AAnimeLifeCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AAnimeLifeCharacter, Coins);
+    DOREPLIFETIME(AAnimeLifeCharacter, Energy);
     DOREPLIFETIME(AAnimeLifeCharacter, bOwnsHome);
     DOREPLIFETIME(AAnimeLifeCharacter, bOwnsCafe);
 }
