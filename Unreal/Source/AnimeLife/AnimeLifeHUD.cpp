@@ -4,6 +4,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
+#include "Components/ProgressBar.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 
@@ -30,6 +31,11 @@ void UAnimeLifeHUD::NativeConstruct()
     StatusText->SetAutoWrapText(true);
     Stack->AddChildToVerticalBox(StatusText);
 
+    EnergyBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("EnergyBar"));
+    EnergyBar->SetPercent(1.f);
+    EnergyBar->SetFillColorAndOpacity(FLinearColor(0.27f, 0.85f, 0.66f));
+    Stack->AddChildToVerticalBox(EnergyBar);
+
     NearbyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Nearby"));
     NearbyText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.87f, 0.55f)));
     NearbyText->SetAutoWrapText(true);
@@ -41,9 +47,10 @@ void UAnimeLifeHUD::NativeConstruct()
     Stack->AddChildToVerticalBox(FeedbackText);
 }
 
-void UAnimeLifeHUD::UpdateStatus(const FString& Status, const FString& Nearby, const FString& Feedback)
+void UAnimeLifeHUD::UpdateStatus(const FString& Status, const FString& Nearby, const FString& Feedback, int32 Energy)
 {
     if (StatusText) StatusText->SetText(FText::FromString(Status));
     if (NearbyText) NearbyText->SetText(FText::FromString(Nearby));
     if (FeedbackText) FeedbackText->SetText(FText::FromString(Feedback));
+    if (EnergyBar) EnergyBar->SetPercent(FMath::Clamp(Energy / 100.f, 0.f, 1.f));
 }
