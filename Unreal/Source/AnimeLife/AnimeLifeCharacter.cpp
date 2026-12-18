@@ -210,7 +210,7 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
     const int32 Day = WorldState ? WorldState->DayNumber : 1;
     const float Hour = WorldState ? WorldState->TimeOfDay : 8.f;
     const FString Status = FString::Printf(
-        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Energy: %d | Home: %s | Cafe: %s\\nWASD move | Mouse look | Space jump | Shift sprint\\n%s"),
+        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Energy: %d | Home: %s | Cafe: %s\nWASD move | Mouse look | Space jump | Shift sprint\n%s"),
         Day, FMath::FloorToInt(Hour), FMath::FloorToInt(FMath::Frac(Hour) * 60.f),
         Coins, Energy, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"), *Nearby);
     GEngine->AddOnScreenDebugMessage(1001, 0.05f, FColor::Cyan, Status);
