@@ -32,6 +32,7 @@ modules = {
     "AnimeLifeWorldState": ["TimeOfDay", "DayNumber"],
     "AnimeLifeInteractionSpot": ["EAnimeLifeSpotType"],
     "AnimeLifeSaveGame": ["SchemaVersion", "Coins"],
+    "AnimeLifeDayNightLight": ["Sunlight"],
 }
 for module, symbols in modules.items():
     header = read(f"Source/AnimeLife/{module}.h")
@@ -49,6 +50,18 @@ for action in ("Interact", "Sprint", "Jump"):
     require(f'ActionName="{action}"' in inputs, f"Missing input: {action}")
 for axis in ("MoveForward", "MoveRight", "Turn", "LookUp"):
     require(f'AxisName="{axis}"' in inputs, f"Missing axis: {axis}")
+
+# Guard against regressions in multiplayer interaction and world startup.
+spot_h = read("Source/AnimeLife/AnimeLifeInteractionSpot.h")
+spot_cpp = read("Source/AnimeLife/AnimeLifeInteractionSpot.cpp")
+character_cpp = read("Source/AnimeLife/AnimeLifeCharacter.cpp")
+mode_cpp = read("Source/AnimeLife/AnimeLifeGameMode.cpp")
+require("Replicated, BlueprintReadOnly" in spot_h, "SpotType should replicate")
+require("DOREPLIFETIME(AAnimeLifeInteractionSpot, SpotType)" in spot_cpp, "SpotType replication registration missing")
+require("LastInteractionRequestTime" in character_cpp, "Interaction RPC rate limit missing")
+require("void AAnimeLifeGameMode::StartPlay()" in mode_cpp, "Pre-BeginPlay world setup missing")
+require(mode_cpp.index("SpawnActor<APlayerStart>") < mode_cpp.index("Super::StartPlay()"), "PlayerStart must spawn before Super::StartPlay")
+require("SchemaVersion = 2" in read("Source/AnimeLife/AnimeLifeSaveGame.h"), "Expected save schema v2")
 
 for target in ("AnimeLife.Target.cs", "AnimeLifeEditor.Target.cs", "AnimeLifeServer.Target.cs"):
     require("ExtraModuleNames.Add(\"AnimeLife\")" in read(f"Source/{target}"), f"Module not registered in {target}")
