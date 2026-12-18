@@ -1,5 +1,6 @@
 #include "AnimeLifeInteractionSpot.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
 
 AAnimeLifeInteractionSpot::AAnimeLifeInteractionSpot()
