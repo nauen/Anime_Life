@@ -5,6 +5,7 @@
 #include "AnimeLifeInteractionSpot.h"
 #include "AnimeLifeSaveGame.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerState.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -29,9 +30,10 @@ void AAnimeLifeGameMode::SpawnBlock(const FVector& Position, const FVector& Scal
     static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     Block->GetStaticMeshComponent()->SetStaticMesh(Cube);
     Block->SetActorScale3D(Scale);
-    Block->GetStaticMeshComponent()->SetMobility(EComponentMobility::Static);
+    Block->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     if (!Tag.IsNone()) Block->Tags.Add(Tag);
     Block->SetReplicates(true);
+    Block->SetReplicateMovement(false);
 }
 
 void AAnimeLifeGameMode::BeginPlay()
@@ -39,6 +41,9 @@ void AAnimeLifeGameMode::BeginPlay()
     Super::BeginPlay();
     if (!HasAuthority()) return;
     GetWorldTimerManager().SetTimer(AutosaveTimer, this, &AAnimeLifeGameMode::SaveOnlinePlayers, 60.f, true);
+
+    // The engine Entry map has no authored PlayerStart.
+    GetWorld()->SpawnActor<APlayerStart>(FVector(0, 0, 120), FRotator::ZeroRotator);
 
     // Cube dimensions are 100 Unreal units. Island surface is Z=0.
     SpawnBlock(FVector(0, 0, -55), FVector(70, 70, 1));
@@ -102,7 +107,9 @@ void AAnimeLifeGameMode::BeginPlay()
 
 FString AAnimeLifeGameMode::GetProfileSlot(AController* Controller) const
 {
-    if (!Controller || !Controller->PlayerState) return FString();
+    if (!Controller) return FString();
+    if (GetNetMode() == NM_Standalone) return TEXT("AnimeLife_LocalPlayer");
+    if (!Controller->PlayerState) return FString();
     const FUniqueNetIdRepl& NetId = Controller->PlayerState->GetUniqueId();
     if (NetId.IsValid())
     {
@@ -110,7 +117,6 @@ FString AAnimeLifeGameMode::GetProfileSlot(AController* Controller) const
         return TEXT("AnimeLife_Player_") + FMD5::HashAnsiString(*Id);
     }
     // Never merge anonymous network players into one shared save file.
-    if (GetNetMode() == NM_Standalone) return TEXT("AnimeLife_LocalPlayer");
     return FString();
 }
 
