@@ -107,6 +107,10 @@ void AAnimeLifeCharacter::ServerInteract_Implementation() { PerformInteraction()
 void AAnimeLifeCharacter::PerformInteraction()
 {
     if (!HasAuthority()) return;
+    const float Now = GetWorld()->GetTimeSeconds();
+    // Bound reliable RPC processing for repeated key presses / malicious clients.
+    if (Now - LastInteractionRequestTime < 0.2f) return;
+    LastInteractionRequestTime = Now;
     AActor* Nearest = nullptr;
     float BestDistanceSquared = FMath::Square(260.f);
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -127,7 +131,6 @@ void AAnimeLifeCharacter::PerformInteraction()
         return;
     }
 
-    const float Now = GetWorld()->GetTimeSeconds();
     if (const AAnimeLifeInteractionSpot* Spot = Cast<AAnimeLifeInteractionSpot>(Nearest))
     {
         switch (Spot->SpotType)
@@ -136,7 +139,7 @@ void AAnimeLifeCharacter::PerformInteraction()
             if (Energy < 20) ClientInteractionFeedback(TEXT("Too tired to work. Find the rest spot."));
             else if (Now - LastWorkTime >= 15.f)
             {
-                Coins += bOwnsCafe ? 65 : 35;
+                Coins = FMath::Min(100000000, Coins + (bOwnsCafe ? 65 : 35));
                 Energy = FMath::Max(0, Energy - 20);
                 LastWorkTime = Now;
                 ClientInteractionFeedback(FString::Printf(TEXT("Work completed: +%d coins"), bOwnsCafe ? 65 : 35));
@@ -163,7 +166,7 @@ void AAnimeLifeCharacter::PerformInteraction()
         ClientInteractionFeedback(TEXT("Your neighbor is sleeping. Come back after 07:00."));
     else if (Cast<AAnimeLifeNPC>(Nearest) && Now - LastChatTime >= 20.f)
     {
-        Coins += 5;
+        Coins = FMath::Min(100000000, Coins + 5);
         LastChatTime = Now;
         ClientInteractionFeedback(TEXT("Nice conversation! +5 coins."));
     }
