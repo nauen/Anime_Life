@@ -1,5 +1,6 @@
 #include "AnimeLifeGameMode.h"
 #include "AnimeLifeCharacter.h"
+#include "AnimeLifeBlock.h"
 #include "AnimeLifeNPC.h"
 #include "AnimeLifeWorldState.h"
 #include "AnimeLifeDayNightLight.h"
@@ -26,15 +27,10 @@ AAnimeLifeGameMode::AAnimeLifeGameMode()
 
 void AAnimeLifeGameMode::SpawnBlock(const FVector& Position, const FVector& Scale, FName Tag)
 {
-    AStaticMeshActor* Block = GetWorld()->SpawnActor<AStaticMeshActor>(Position, FRotator::ZeroRotator);
+    AAnimeLifeBlock* Block = GetWorld()->SpawnActor<AAnimeLifeBlock>(Position, FRotator::ZeroRotator);
     if (!Block) return;
-    static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-    Block->GetStaticMeshComponent()->SetStaticMesh(Cube);
     Block->SetActorScale3D(Scale);
-    Block->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     if (!Tag.IsNone()) Block->Tags.Add(Tag);
-    Block->SetReplicates(true);
-    Block->SetReplicateMovement(false);
 }
 
 void AAnimeLifeGameMode::StartPlay()
