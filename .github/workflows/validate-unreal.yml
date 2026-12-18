@@ -1,0 +1,22 @@
+name: Unreal source structure
+on:
+  push:
+    paths:
+      - "Unreal/**"
+      - "tools/validate_unreal.py"
+      - ".github/workflows/validate-unreal.yml"
+  pull_request:
+    paths:
+      - "Unreal/**"
+      - "tools/validate_unreal.py"
+      - ".github/workflows/validate-unreal.yml"
+jobs:
+  structural-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate source structure (does not compile Unreal)
+        run: python tools/validate_unreal.py
