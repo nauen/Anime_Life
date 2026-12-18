@@ -1,0 +1,51 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "AnimeLifeCharacter.generated.h"
+
+class USpringArmComponent;
+class UCameraComponent;
+class UStaticMeshComponent;
+
+UCLASS()
+class ANIMELIFE_API AAnimeLifeCharacter : public ACharacter
+{
+    GENERATED_BODY()
+public:
+    AAnimeLifeCharacter();
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
+    int32 Coins = 120;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
+    bool bOwnsHome = false;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
+    bool bOwnsCafe = false;
+
+private:
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<USpringArmComponent> CameraBoom;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UCameraComponent> FollowCamera;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> BodyMesh;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> HeadMesh;
+
+    void MoveForward(float Value);
+    void MoveRight(float Value);
+    void Turn(float Value);
+    void LookUp(float Value);
+    void Interact();
+    void StartSprint();
+    void StopSprint();
+
+    UFUNCTION(Server, Reliable)
+    void ServerInteract();
+
+    void PerformInteraction();
+};
