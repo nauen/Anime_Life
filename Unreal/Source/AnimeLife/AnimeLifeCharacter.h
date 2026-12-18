@@ -45,6 +45,12 @@ private:
     void StopSprint();
 
     UFUNCTION(Server, Reliable)
+    void ServerSetSprinting(bool bSprint);
+
+    float LastWorkTime = -1000.f;
+    float LastChatTime = -1000.f;
+
+    UFUNCTION(Server, Reliable)
     void ServerInteract();
 
     void PerformInteraction();
