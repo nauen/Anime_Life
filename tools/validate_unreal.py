@@ -33,6 +33,7 @@ modules = {
     "AnimeLifeInteractionSpot": ["EAnimeLifeSpotType"],
     "AnimeLifeSaveGame": ["SchemaVersion", "Coins"],
     "AnimeLifeDayNightLight": ["Sunlight"],
+    "AnimeLifeBlock": ["AAnimeLifeBlock"],
 }
 for module, symbols in modules.items():
     header = read(f"Source/AnimeLife/{module}.h")
@@ -61,6 +62,8 @@ require("DOREPLIFETIME(AAnimeLifeInteractionSpot, SpotType)" in spot_cpp, "SpotT
 require("LastInteractionRequestTime" in character_cpp, "Interaction RPC rate limit missing")
 require("void AAnimeLifeGameMode::StartPlay()" in mode_cpp, "Pre-BeginPlay world setup missing")
 require(mode_cpp.index("SpawnActor<APlayerStart>") < mode_cpp.index("Super::StartPlay()"), "PlayerStart must spawn before Super::StartPlay")
+require("SpawnActor<AAnimeLifeBlock>" in mode_cpp, "World blocks must use constructor-defined replicated meshes")
+require("SetStaticMesh(Cube.Object)" in read("Source/AnimeLife/AnimeLifeBlock.cpp"), "Block mesh must be defined in constructor")
 require("SchemaVersion = 2" in read("Source/AnimeLife/AnimeLifeSaveGame.h"), "Expected save schema v2")
 
 for target in ("AnimeLife.Target.cs", "AnimeLifeEditor.Target.cs", "AnimeLifeServer.Target.cs"):
