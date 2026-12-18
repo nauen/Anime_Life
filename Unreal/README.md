@@ -18,12 +18,14 @@ This is the **Unreal Engine C++ vertical slice**, separate from the older browse
 - Replicated world clock (20 real minutes per game day) and day counter.
 - Separate proximity interaction markers for workplace, house and café.
 - Server-side work cooldown (15 seconds) and chat cooldown (20 seconds); sprint speed also set on the server.
+- Owner-only client RPC for successful transactions, insufficient funds, and cooldown feedback.
+- Versioned server-side Unreal SaveGame profiles for standalone sessions or players with a valid online unique ID. Profiles save every 60 seconds and on logout.
 - Dedicated-server target configuration.
 - Debug HUD text for controls, coins and nearby interactions.
 
 ## Limitations
 
-This is **not** a production-ready MMO. Geometry is temporary blockout art, NPCs use basic collision-free wandering rather than navigation/behavior trees, coins and property ownership reset on server restart, there is no persistence, accounts, social simulation, anime shaders, character animation, gameplay UI, streaming world, matchmaking or load-tested scalability. Sprint speed is currently client-side and requires server-side validation before production. Work and NPC interaction have basic server-side cooldowns but no full economy, rate limiting, identity or anti-cheat system.
+This is **not** a production-ready MMO. Geometry is temporary blockout art, NPCs use basic collision-free wandering rather than navigation/behavior trees, profile persistence requires either standalone play or a valid authenticated online unique ID; anonymous multiplayer profiles intentionally are not persisted, there is no production database, account/login integration, social simulation, anime shaders, character animation, gameplay UI, streaming world, matchmaking or load-tested scalability. Sprint speed is currently client-side and requires server-side validation before production. Work and NPC interaction have basic server-side cooldowns but no full economy, rate limiting, identity or anti-cheat system.
 
 **Unverified:** These files were committed through GitHub but have **not** been compiled, launched or visually tested in Unreal Editor in this environment. Fix any engine-version-specific build issues before treating the slice as playable.
 
@@ -34,9 +36,13 @@ Unreal's replicated `ACharacter` movement and `ServerInteract` RPC are the start
 ## Next implementation milestones
 
 1. Compile and test in Unreal Editor; fix any build/runtime issues; replace debug text with UMG HUD and feedback.
-2. Introduce persistent server-side profiles and durable property/transaction records.
+2. Replace prototype SaveGame slots with a transactional database, secure account identity, backup/recovery and durable property/transaction records.
 3. Replace blockout with authored anime-style environments and a cel-shading pipeline.
 4. Implement NPC needs, schedules, relationships and meaningful player-driven economic loops.
 5. Add replication relevance, interest management, anti-cheat validation and load tests.
 
 See [Epic's networking overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/networking-overview-for-unreal-engine) and [dedicated server guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine).
+
+## Persistence and security notes
+
+Standalone mode stores one local profile in Unreal's SaveGame directory. On a network server, a profile is saved **only** if Unreal supplies a valid player unique ID. The ID is hashed into a filename; hashing is not authentication. Integrate a trusted online identity provider before accepting network saves as secure. Anonymous network clients are deliberately not given a shared profile slot. The prototype uses synchronous saves and has no transactional rollback, durable purchase ledger, crash-consistency guarantees, migration system beyond a version check, or distributed storage. Do not use this implementation for real-money economies.
