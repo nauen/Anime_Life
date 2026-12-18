@@ -4,6 +4,7 @@
 #include "AnimeLifeHUD.generated.h"
 
 class UTextBlock;
+class UProgressBar;
 
 UCLASS()
 class ANIMELIFE_API UAnimeLifeHUD : public UUserWidget
@@ -12,7 +13,7 @@ class ANIMELIFE_API UAnimeLifeHUD : public UUserWidget
 public:
     virtual void NativeConstruct() override;
 
-    void UpdateStatus(const FString& Status, const FString& Nearby, const FString& Feedback);
+    void UpdateStatus(const FString& Status, const FString& Nearby, const FString& Feedback, int32 Energy);
 
 private:
     UPROPERTY(Transient)
@@ -23,4 +24,7 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UTextBlock> FeedbackText;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UProgressBar> EnergyBar;
 };
