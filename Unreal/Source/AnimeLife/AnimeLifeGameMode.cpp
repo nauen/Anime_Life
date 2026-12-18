@@ -92,7 +92,8 @@ void AAnimeLifeGameMode::BeginPlay()
     const FSpotPlacement Spots[] = {
         { FVector(1200, 730, 0), EAnimeLifeSpotType::Work },
         { FVector(-1200, 730, 0), EAnimeLifeSpotType::Home },
-        { FVector(1200, -830, 0), EAnimeLifeSpotType::Cafe }
+        { FVector(1200, -830, 0), EAnimeLifeSpotType::Cafe },
+        { FVector(-350, 200, 0), EAnimeLifeSpotType::Rest }
     };
     for (const FSpotPlacement& Spot : Spots)
     {
@@ -130,6 +131,7 @@ void AAnimeLifeGameMode::SavePlayer(AController* Controller)
         UGameplayStatics::CreateSaveGameObject(UAnimeLifeSaveGame::StaticClass()));
     if (!Save) return;
     Save->Coins = Character->Coins;
+    Save->Energy = Character->Energy;
     Save->bOwnsHome = Character->bOwnsHome;
     Save->bOwnsCafe = Character->bOwnsCafe;
     if (!UGameplayStatics::SaveGameToSlot(Save, Slot, 0))
@@ -144,8 +146,9 @@ void AAnimeLifeGameMode::LoadPlayer(APlayerController* Controller)
     if (!Character || Slot.IsEmpty()) return;
     const UAnimeLifeSaveGame* Save = Cast<UAnimeLifeSaveGame>(
         UGameplayStatics::LoadGameFromSlot(Slot, 0));
-    if (!Save || Save->SchemaVersion != 1) return;
+    if (!Save || (Save->SchemaVersion != 1 && Save->SchemaVersion != 2)) return;
     Character->Coins = FMath::Clamp(Save->Coins, 0, 100000000);
+    Character->Energy = Save->SchemaVersion >= 2 ? FMath::Clamp(Save->Energy, 0, 100) : 100;
     Character->bOwnsHome = Save->bOwnsHome;
     Character->bOwnsCafe = Save->bOwnsCafe;
 }
