@@ -1,5 +1,8 @@
 #include "AnimeLifeGameMode.h"
 #include "AnimeLifeCharacter.h"
+#include "AnimeLifeNPC.h"
+#include "AnimeLifeWorldState.h"
+#include "AnimeLifeInteractionSpot.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMeshActor.h"
@@ -9,6 +12,7 @@
 AAnimeLifeGameMode::AAnimeLifeGameMode()
 {
     DefaultPawnClass = AAnimeLifeCharacter::StaticClass();
+    GameStateClass = AAnimeLifeWorldState::StaticClass();
 }
 
 void AAnimeLifeGameMode::SpawnBlock(const FVector& Position, const FVector& Scale, FName Tag)
@@ -34,9 +38,9 @@ void AAnimeLifeGameMode::BeginPlay()
     SpawnBlock(FVector(0, 0, -3), FVector(65, 5, 0.08f));
 
     // Buildings, houses, workplace and purchasable lots.
-    SpawnBlock(FVector(1200, 1100, 220), FVector(6, 5, 4.4f), TEXT("Work"));
-    SpawnBlock(FVector(-1200, 1100, 170), FVector(5, 5, 3.4f), TEXT("Home"));
-    SpawnBlock(FVector(1200, -1200, 170), FVector(5, 5, 3.4f), TEXT("Cafe"));
+    SpawnBlock(FVector(1200, 1100, 220), FVector(6, 5, 4.4f));
+    SpawnBlock(FVector(-1200, 1100, 170), FVector(5, 5, 3.4f));
+    SpawnBlock(FVector(1200, -1200, 170), FVector(5, 5, 3.4f));
     SpawnBlock(FVector(-1200, -1100, 250), FVector(7, 5, 5));
     SpawnBlock(FVector(1200, 1100, 470), FVector(7, 6, 0.5f));
     SpawnBlock(FVector(-1200, 1100, 360), FVector(6, 6, 0.5f));
@@ -52,11 +56,36 @@ void AAnimeLifeGameMode::BeginPlay()
     }
 
     const FVector Neighbors[] = {
-        FVector(350, 600, 110), FVector(-400, 650, 110),
-        FVector(550, -550, 110), FVector(-650, -450, 110)
+        FVector(350, 600, 0), FVector(-400, 650, 0),
+        FVector(550, -550, 0), FVector(-650, -450, 0)
     };
-    for (const FVector& P : Neighbors)
-        SpawnBlock(P, FVector(0.75f, 0.75f, 2.2f), TEXT("NPC"));
+    const TCHAR* Names[] = { TEXT("Mika"), TEXT("Ren"), TEXT("Aoi"), TEXT("Hana") };
+    const TCHAR* Jobs[] = { TEXT("Artist"), TEXT("Student"), TEXT("Surfer"), TEXT("Gardener") };
+    for (int32 I = 0; I < 4; ++I)
+    {
+        AAnimeLifeNPC* Neighbor = GetWorld()->SpawnActor<AAnimeLifeNPC>(Neighbors[I], FRotator::ZeroRotator);
+        if (Neighbor)
+        {
+            Neighbor->DisplayName = Names[I];
+            Neighbor->Occupation = Jobs[I];
+        }
+    }
+
+    struct FSpotPlacement
+    {
+        FVector Location;
+        EAnimeLifeSpotType Type;
+    };
+    const FSpotPlacement Spots[] = {
+        { FVector(1200, 730, 0), EAnimeLifeSpotType::Work },
+        { FVector(-1200, 730, 0), EAnimeLifeSpotType::Home },
+        { FVector(1200, -830, 0), EAnimeLifeSpotType::Cafe }
+    };
+    for (const FSpotPlacement& Spot : Spots)
+    {
+        AAnimeLifeInteractionSpot* Marker = GetWorld()->SpawnActor<AAnimeLifeInteractionSpot>(Spot.Location, FRotator::ZeroRotator);
+        if (Marker) Marker->SpotType = Spot.Type;
+    }
 
     FActorSpawnParameters LightParams;
     ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector(0, 0, 1800), FRotator(-45, -35, 0), LightParams);
