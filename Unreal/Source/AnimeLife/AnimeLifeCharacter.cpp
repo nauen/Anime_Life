@@ -121,7 +121,11 @@ void AAnimeLifeCharacter::PerformInteraction()
             BestDistanceSquared = DistanceSquared;
         }
     }
-    if (!Nearest) return;
+    if (!Nearest)
+    {
+        ClientInteractionFeedback(TEXT("Move closer to a person or activity."));
+        return;
+    }
 
     const float Now = GetWorld()->GetTimeSeconds();
     if (const AAnimeLifeInteractionSpot* Spot = Cast<AAnimeLifeInteractionSpot>(Nearest))
@@ -133,13 +137,19 @@ void AAnimeLifeCharacter::PerformInteraction()
             {
                 Coins += bOwnsCafe ? 65 : 35;
                 LastWorkTime = Now;
+                ClientInteractionFeedback(FString::Printf(TEXT("Work completed: +%d coins"), bOwnsCafe ? 65 : 35));
             }
+            else ClientInteractionFeedback(TEXT("Work break: wait 15 seconds between shifts."));
             break;
         case EAnimeLifeSpotType::Home:
-            if (!bOwnsHome && Coins >= 100) { Coins -= 100; bOwnsHome = true; }
+            if (bOwnsHome) ClientInteractionFeedback(TEXT("You already own a home."));
+            else if (Coins < 100) ClientInteractionFeedback(TEXT("A home costs 100 coins."));
+            else { Coins -= 100; bOwnsHome = true; ClientInteractionFeedback(TEXT("Congratulations! Home purchased.")); }
             break;
         case EAnimeLifeSpotType::Cafe:
-            if (!bOwnsCafe && Coins >= 160) { Coins -= 160; bOwnsCafe = true; }
+            if (bOwnsCafe) ClientInteractionFeedback(TEXT("You already own a cafe."));
+            else if (Coins < 160) ClientInteractionFeedback(TEXT("A cafe costs 160 coins."));
+            else { Coins -= 160; bOwnsCafe = true; ClientInteractionFeedback(TEXT("Cafe purchased! Work now pays 65 coins.")); }
             break;
         }
     }
@@ -147,7 +157,16 @@ void AAnimeLifeCharacter::PerformInteraction()
     {
         Coins += 5;
         LastChatTime = Now;
+        ClientInteractionFeedback(TEXT("Nice conversation! +5 coins."));
     }
+    else if (Cast<AAnimeLifeNPC>(Nearest))
+        ClientInteractionFeedback(TEXT("Give your neighbor a moment before chatting again."));
+}
+
+void AAnimeLifeCharacter::ClientInteractionFeedback_Implementation(const FString& Message)
+{
+    InteractionFeedback = Message;
+    InteractionFeedbackUntil = GetWorld() ? GetWorld()->GetTimeSeconds() + 4.f : 0.f;
 }
 
 void AAnimeLifeCharacter::Tick(float DeltaSeconds)
@@ -188,6 +207,8 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
         Day, FMath::FloorToInt(Hour), FMath::FloorToInt(FMath::Frac(Hour) * 60.f),
         Coins, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"), *Nearby);
     GEngine->AddOnScreenDebugMessage(1001, 0.05f, FColor::Cyan, Status);
+    if (GetWorld()->GetTimeSeconds() < InteractionFeedbackUntil)
+        GEngine->AddOnScreenDebugMessage(1002, 0.05f, FColor::Yellow, InteractionFeedback);
 }
 
 void AAnimeLifeCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
