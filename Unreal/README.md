@@ -15,8 +15,9 @@ This is the **Unreal Engine C++ vertical slice**, separate from the older browse
 - Native C++ third-person character, spring-arm camera and movement.
 - Server-authoritative interaction RPC, replicated money and ownership flags.
 - Runtime-generated test island, roads, buildings and trees; four server-driven roaming NPC actors with replicated positions, names and occupations.
-- Replicated world clock (20 real minutes per game day) and day counter.
-- Separate proximity interaction markers for workplace, house and café.
+- Replicated world clock (20 real minutes per game day) and day counter, now driving a dynamic directional sunlight actor.
+- Basic NPC daily schedules: neighbors roam between 07:00 and 22:00 and stop to sleep at night; chatting with sleeping NPCs is rejected on the server.
+- Separate proximity interaction markers for workplace, house, café and rest. Spot types replicate to clients so their local prompts match the server.
 - Server-side work cooldown (15 seconds) and chat cooldown (20 seconds); sprint speed also set on the server.
 - Owner-only client RPC for successful transactions, insufficient funds, and cooldown feedback.
 - Server-managed, replicated energy meter (100 max); work consumes 20 energy and a rest spot restores it.
@@ -26,7 +27,7 @@ This is the **Unreal Engine C++ vertical slice**, separate from the older browse
 
 ## Limitations
 
-This is **not** a production-ready MMO. Geometry is temporary blockout art, NPCs use basic collision-free wandering rather than navigation/behavior trees, profile persistence requires either standalone play or a valid authenticated online unique ID; anonymous multiplayer profiles intentionally are not persisted, there is no production database, account/login integration, social simulation, anime shaders, character animation, gameplay UI, streaming world, matchmaking or load-tested scalability. Sprint speed is currently client-side and requires server-side validation before production. Work and NPC interaction have basic server-side cooldowns but no full economy, rate limiting, identity or anti-cheat system.
+This is **not** a production-ready MMO. Geometry is temporary blockout art, NPCs use basic collision-free wandering and a single sleep rule rather than navigation/behavior trees, profile persistence requires either standalone play or a valid authenticated online unique ID; anonymous multiplayer profiles intentionally are not persisted, there is no production database, account/login integration, social simulation, anime shaders, character animation, gameplay UI, streaming world, matchmaking or load-tested scalability. Sprint speed is currently client-side and requires server-side validation before production. Work and NPC interaction have basic server-side cooldowns but no full economy, rate limiting, identity or anti-cheat system.
 
 **Unverified:** These files were committed through GitHub but have **not** been compiled, launched or visually tested in Unreal Editor in this environment. Fix any engine-version-specific build issues before treating the slice as playable.
 
@@ -51,3 +52,7 @@ The GitHub workflow runs `python tools/validate_unreal.py` to check file presenc
 ## Persistence and security notes
 
 Standalone mode stores one local profile in Unreal's SaveGame directory. On a network server, a profile is saved **only** if Unreal supplies a valid player unique ID. The ID is hashed into a filename; hashing is not authentication. Integrate a trusted online identity provider before accepting network saves as secure. Anonymous network clients are deliberately not given a shared profile slot. The prototype uses synchronous saves and has no transactional rollback, durable purchase ledger, crash-consistency guarantees, migration system beyond a version check, or distributed storage. Do not use this implementation for real-money economies.
+
+## Current graphics
+
+The day/night cycle rotates a directional light and adjusts its intensity/color. The Entry map does not yet include a complete sky atmosphere, skylight, post-process volume or authored anime materials. At night, the scene may be very dark. A real visual pass requires an Unreal Editor test and a proper level with sky/ambient lighting and cel-shaded assets.
