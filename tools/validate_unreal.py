@@ -34,6 +34,7 @@ modules = {
     "AnimeLifeSaveGame": ["SchemaVersion", "Coins"],
     "AnimeLifeDayNightLight": ["Sunlight"],
     "AnimeLifeBlock": ["AAnimeLifeBlock"],
+    "AnimeLifeHUD": ["UpdateStatus"],
 }
 for module, symbols in modules.items():
     header = read(f"Source/AnimeLife/{module}.h")
@@ -64,6 +65,10 @@ require("void AAnimeLifeGameMode::StartPlay()" in mode_cpp, "Pre-BeginPlay world
 require(mode_cpp.index("SpawnActor<APlayerStart>") < mode_cpp.index("Super::StartPlay()"), "PlayerStart must spawn before Super::StartPlay")
 require("SpawnActor<AAnimeLifeBlock>" in mode_cpp, "World blocks must use constructor-defined replicated meshes")
 require("SetStaticMesh(Cube.Object)" in read("Source/AnimeLife/AnimeLifeBlock.cpp"), "Block mesh must be defined in constructor")
+require('"UMG"' in read("Source/AnimeLife/AnimeLife.Build.cs"), "UMG module dependency missing")
+require("CreateWidget<UAnimeLifeHUD>" in character_cpp, "HUD creation missing")
+require("LifeHUD->UpdateStatus" in character_cpp, "HUD status update missing")
+require("LifeHUD->RemoveFromParent" in character_cpp, "HUD cleanup missing")
 require("SchemaVersion = 2" in read("Source/AnimeLife/AnimeLifeSaveGame.h"), "Expected save schema v2")
 
 for target in ("AnimeLife.Target.cs", "AnimeLifeEditor.Target.cs", "AnimeLifeServer.Target.cs"):
