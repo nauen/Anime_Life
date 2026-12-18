@@ -20,8 +20,9 @@ class ANIMELIFE_API AAnimeLifeInteractionSpot : public AActor
     GENERATED_BODY()
 public:
     AAnimeLifeInteractionSpot();
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life")
+    UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category="Life")
     EAnimeLifeSpotType SpotType = EAnimeLifeSpotType::Work;
 
     UPROPERTY(VisibleAnywhere)
