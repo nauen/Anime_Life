@@ -8,20 +8,22 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 
-void UAnimeLifeHUD::NativeConstruct()
+TSharedRef<SWidget> UAnimeLifeHUD::RebuildWidget()
 {
-    Super::NativeConstruct();
-    if (!WidgetTree) return;
+    // Build the native tree before UUserWidget creates its Slate representation.
+    // Rebuilding an existing widget must not create another set of controls.
+    if (!WidgetTree || WidgetTree->RootWidget) return Super::RebuildWidget();
 
     UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUDCanvas"));
     WidgetTree->RootWidget = Canvas;
+    Canvas->SetVisibility(ESlateVisibility::HitTestInvisible);
 
     UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HUDPanel"));
     Panel->SetBrushColor(FLinearColor(0.025f, 0.035f, 0.085f, 0.82f));
     Panel->SetPadding(FMargin(18.f, 14.f));
     UCanvasPanelSlot* PanelSlot = Canvas->AddChildToCanvas(Panel);
     PanelSlot->SetPosition(FVector2D(24.f, 24.f));
-    PanelSlot->SetSize(FVector2D(440.f, 150.f));
+    PanelSlot->SetSize(FVector2D(500.f, 225.f));
 
     UVerticalBox* Stack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HUDStack"));
     Panel->SetContent(Stack);
@@ -45,6 +47,7 @@ void UAnimeLifeHUD::NativeConstruct()
     FeedbackText->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 1.f, 0.75f)));
     FeedbackText->SetAutoWrapText(true);
     Stack->AddChildToVerticalBox(FeedbackText);
+    return Super::RebuildWidget();
 }
 
 void UAnimeLifeHUD::UpdateStatus(const FString& Status, const FString& Nearby, const FString& Feedback, int32 Energy)

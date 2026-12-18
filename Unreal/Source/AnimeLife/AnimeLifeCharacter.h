@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "AnimeLifeRelationship.h"
 #include "AnimeLifeCharacter.generated.h"
 
 class USpringArmComponent;
@@ -31,6 +32,11 @@ public:
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
     bool bOwnsCafe = false;
 
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
+    TArray<FAnimeLifeRelationship> Relationships;
+
+    int32 GetAffinity(FName ResidentId) const;
+
 private:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<USpringArmComponent> CameraBoom;
@@ -55,9 +61,13 @@ private:
     UFUNCTION(Server, Reliable)
     void ServerSetSprinting(bool bSprint);
 
-    float LastWorkTime = -1000.f;
-    float LastChatTime = -1000.f;
-    float LastInteractionRequestTime = -1000.f;
+    double LastWorkTime = -1000.0;
+    TMap<FName, double> LastChatTimes;
+    double LastInteractionRequestTime = -1000.0;
+    double NextHUDUpdate = 0.0;
+
+    const AActor* FindNearbyInteraction() const;
+    void ChatWith(const class AAnimeLifeNPC& Neighbor, double Now);
 
     UFUNCTION(Server, Reliable)
     void ServerInteract();
@@ -68,5 +78,5 @@ private:
     void ClientInteractionFeedback(const FString& Message);
 
     FString InteractionFeedback;
-    float InteractionFeedbackUntil = 0.f;
+    double InteractionFeedbackUntil = 0.0;
 };

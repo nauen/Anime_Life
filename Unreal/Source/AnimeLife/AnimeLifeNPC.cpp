@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
 
 AAnimeLifeNPC::AAnimeLifeNPC()
 {
@@ -77,6 +78,8 @@ void AAnimeLifeNPC::Tick(float DeltaSeconds)
 void AAnimeLifeNPC::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AAnimeLifeNPC, ResidentId);
+    DOREPLIFETIME(AAnimeLifeNPC, ConversationTopic);
     DOREPLIFETIME(AAnimeLifeNPC, DisplayName);
     DOREPLIFETIME(AAnimeLifeNPC, Occupation);
     DOREPLIFETIME(AAnimeLifeNPC, bSleeping);

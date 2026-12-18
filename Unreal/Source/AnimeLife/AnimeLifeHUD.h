@@ -11,7 +11,7 @@ class ANIMELIFE_API UAnimeLifeHUD : public UUserWidget
 {
     GENERATED_BODY()
 public:
-    virtual void NativeConstruct() override;
+    virtual TSharedRef<SWidget> RebuildWidget() override;
 
     void UpdateStatus(const FString& Status, const FString& Nearby, const FString& Feedback, int32 Energy);
 

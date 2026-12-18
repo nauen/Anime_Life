@@ -22,8 +22,8 @@ if ($IsWindows -or $env:OS -eq "Windows_NT") {
     if ($Target -eq "Game") { $build = "AnimeLife" }
     & $script $build $Platform $Configuration "-Project=$project" "-WaitMutex" "-NoHotReloadFromIDE"
 } else {
-    $script = Join-Path $batchFiles "Build.sh"
-    if (-not (Test-Path $script)) { throw "Unreal RunUAT.sh not found: $script" }
+    $script = Join-Path $batchFiles "Linux/Build.sh"
+    if (-not (Test-Path $script)) { throw "Unreal Linux Build.sh not found: $script" }
     $build = "AnimeLife$Target"
     if ($Target -eq "Game") { $build = "AnimeLife" }
     & $script $build $Platform $Configuration "-Project=$project" "-WaitMutex"

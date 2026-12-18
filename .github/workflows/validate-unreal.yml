@@ -1,14 +1,18 @@
-name: Unreal source structure
+name: Unreal source and gameplay rules
 on:
   push:
     paths:
       - "Unreal/**"
       - "tools/validate_unreal.py"
+      - "tools/test_life_rules.py"
+      - "tests/**"
       - ".github/workflows/validate-unreal.yml"
   pull_request:
     paths:
       - "Unreal/**"
       - "tools/validate_unreal.py"
+      - "tools/test_life_rules.py"
+      - "tests/**"
       - ".github/workflows/validate-unreal.yml"
 jobs:
   structural-validation:
@@ -20,3 +24,5 @@ jobs:
           python-version: "3.12"
       - name: Validate source structure (does not compile Unreal)
         run: python tools/validate_unreal.py
+      - name: Compile and run independent C++ gameplay tests
+        run: python tools/test_life_rules.py

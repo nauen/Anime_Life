@@ -1,7 +1,9 @@
 #include "AnimeLifeCharacter.h"
 #include "AnimeLifeHUD.h"
+#include "AnimeLifeRules.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 #include "AnimeLifeNPC.h"
 #include "AnimeLifeWorldState.h"
 #include "AnimeLifeInteractionSpot.h"
@@ -15,6 +17,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
 
 AAnimeLifeCharacter::AAnimeLifeCharacter()
 {
@@ -107,74 +110,161 @@ void AAnimeLifeCharacter::Interact()
 
 void AAnimeLifeCharacter::ServerInteract_Implementation() { PerformInteraction(); }
 
-void AAnimeLifeCharacter::PerformInteraction()
+namespace
 {
-    if (!HasAuthority()) return;
-    const float Now = GetWorld()->GetTimeSeconds();
-    // Bound reliable RPC processing for repeated key presses / malicious clients.
-    if (Now - LastInteractionRequestTime < 0.2f) return;
-    LastInteractionRequestTime = Now;
-    AActor* Nearest = nullptr;
-    float BestDistanceSquared = FMath::Square(260.f);
-    for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+    const TCHAR* RelationshipLabel(int32 Affinity)
     {
-        AActor* Candidate = *It;
-        if (Candidate == this ||
-            (!Candidate->IsA<AAnimeLifeNPC>() && !Candidate->IsA<AAnimeLifeInteractionSpot>())) continue;
+        switch (AnimeLifeRules::Level(Affinity))
+        {
+        case AnimeLifeRules::RelationshipLevel::CloseFriend: return TEXT("Close friend");
+        case AnimeLifeRules::RelationshipLevel::Friend: return TEXT("Friend");
+        case AnimeLifeRules::RelationshipLevel::Acquaintance: return TEXT("Acquaintance");
+        default: return TEXT("Stranger");
+        }
+    }
+}
+
+int32 AAnimeLifeCharacter::GetAffinity(FName ResidentId) const
+{
+    for (const FAnimeLifeRelationship& Entry : Relationships)
+        if (Entry.ResidentId == ResidentId) return Entry.Affinity;
+    return 0;
+}
+
+const AActor* AAnimeLifeCharacter::FindNearbyInteraction() const
+{
+    const AActor* Nearest = nullptr;
+    float BestDistanceSquared = FMath::Square(260.f);
+    auto Consider = [&](const AActor* Candidate)
+    {
+        if (!IsValid(Candidate)) return;
         const float DistanceSquared = FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation());
         if (DistanceSquared < BestDistanceSquared)
         {
             Nearest = Candidate;
             BestDistanceSquared = DistanceSquared;
         }
+    };
+    for (TActorIterator<AAnimeLifeNPC> It(GetWorld()); It; ++It) Consider(*It);
+    for (TActorIterator<AAnimeLifeInteractionSpot> It(GetWorld()); It; ++It) Consider(*It);
+    return Nearest;
+}
+
+void AAnimeLifeCharacter::ChatWith(const AAnimeLifeNPC& Neighbor, double Now)
+{
+    using namespace AnimeLifeRules;
+    if (Neighbor.ResidentId.IsNone())
+    {
+        ClientInteractionFeedback(TEXT("This resident has not been assigned a profile."));
+        return;
     }
+    FAnimeLifeRelationship* Entry = Relationships.FindByPredicate(
+        [&](const FAnimeLifeRelationship& Value) { return Value.ResidentId == Neighbor.ResidentId; });
+    if (!Entry && Relationships.Num() >= MaxRelationships)
+    {
+        ClientInteractionFeedback(TEXT("Your resident contact list is full."));
+        return;
+    }
+
+    int32 Affinity = Entry ? Entry->Affinity : 0;
+    const double* PreviousChat = LastChatTimes.Find(Neighbor.ResidentId);
+    double LastChat = PreviousChat ? *PreviousChat : -1000.0;
+    const int32 Before = Affinity;
+    const Result Outcome = Chat(Affinity, Neighbor.bSleeping, Neighbor.RapportGain, Now, LastChat);
+    switch (Outcome)
+    {
+    case Result::Sleeping:
+        ClientInteractionFeedback(FString::Printf(TEXT("%s is sleeping. Come back after 07:00."), *Neighbor.DisplayName));
+        return;
+    case Result::Cooldown:
+        ClientInteractionFeedback(FString::Printf(TEXT("Give %s a moment before chatting again."), *Neighbor.DisplayName));
+        return;
+    case Result::AtMaximum:
+        LastChatTimes.Add(Neighbor.ResidentId, LastChat);
+        ClientInteractionFeedback(FString::Printf(TEXT("%s: It's lovely to see you again!"), *Neighbor.DisplayName));
+        return;
+    case Result::Success:
+        if (!Entry)
+        {
+            Entry = &Relationships.AddDefaulted_GetRef();
+            Entry->ResidentId = Neighbor.ResidentId;
+        }
+        Entry->Affinity = Affinity;
+        LastChatTimes.Add(Neighbor.ResidentId, LastChat);
+        if (Level(Before) != Level(Affinity))
+            ClientInteractionFeedback(FString::Printf(TEXT("%s is now your %s! (%d/100)"),
+                *Neighbor.DisplayName, RelationshipLabel(Affinity), Affinity));
+        else
+            ClientInteractionFeedback(FString::Printf(TEXT("%s: %s  (+%d rapport)"),
+                *Neighbor.DisplayName, *Neighbor.ConversationTopic, Affinity - Before));
+        return;
+    default:
+        return;
+    }
+}
+
+void AAnimeLifeCharacter::PerformInteraction()
+{
+    if (!HasAuthority() || !GetController()) return;
+    using namespace AnimeLifeRules;
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now - LastInteractionRequestTime < 0.2) return;
+    LastInteractionRequestTime = Now;
+
+    const AActor* Nearest = FindNearbyInteraction();
     if (!Nearest)
     {
         ClientInteractionFeedback(TEXT("Move closer to a person or activity."));
         return;
     }
-
     if (const AAnimeLifeInteractionSpot* Spot = Cast<AAnimeLifeInteractionSpot>(Nearest))
     {
         switch (Spot->SpotType)
         {
         case EAnimeLifeSpotType::Work:
-            if (Energy < 20) ClientInteractionFeedback(TEXT("Too tired to work. Find the rest spot."));
-            else if (Now - LastWorkTime >= 15.f)
+        {
+            const int32 Before = Coins;
+            switch (Work(Coins, Energy, bOwnsCafe, Now, LastWorkTime))
             {
-                Coins = FMath::Min(100000000, Coins + (bOwnsCafe ? 65 : 35));
-                Energy = FMath::Max(0, Energy - 20);
-                LastWorkTime = Now;
-                ClientInteractionFeedback(FString::Printf(TEXT("Work completed: +%d coins"), bOwnsCafe ? 65 : 35));
+            case Result::Success:
+                ClientInteractionFeedback(FString::Printf(TEXT("Work completed: +%d coins"), Coins - Before));
+                break;
+            case Result::InsufficientEnergy:
+                ClientInteractionFeedback(TEXT("Too tired to work. Find the rest spot."));
+                break;
+            case Result::AtMaximum:
+                ClientInteractionFeedback(TEXT("Your wallet is full."));
+                break;
+            default:
+                ClientInteractionFeedback(TEXT("Work break: wait 15 seconds between shifts."));
+                break;
             }
-            else ClientInteractionFeedback(TEXT("Work break: wait 15 seconds between shifts."));
             break;
+        }
         case EAnimeLifeSpotType::Home:
-            if (bOwnsHome) ClientInteractionFeedback(TEXT("You already own a home."));
-            else if (Coins < 100) ClientInteractionFeedback(TEXT("A home costs 100 coins."));
-            else { Coins -= 100; bOwnsHome = true; ClientInteractionFeedback(TEXT("Congratulations! Home purchased.")); }
+            switch (Purchase(Coins, bOwnsHome, HomeCost))
+            {
+            case Result::Success: ClientInteractionFeedback(TEXT("Congratulations! Home purchased.")); break;
+            case Result::AlreadyOwned: ClientInteractionFeedback(TEXT("You already own a home.")); break;
+            default: ClientInteractionFeedback(TEXT("A home costs 100 coins.")); break;
+            }
             break;
         case EAnimeLifeSpotType::Rest:
-            if (Energy >= 100) ClientInteractionFeedback(TEXT("You are already fully rested."));
-            else { Energy = 100; ClientInteractionFeedback(TEXT("Rested! Energy restored to 100.")); }
+            if (Energy >= MaxEnergy) ClientInteractionFeedback(TEXT("You are already fully rested."));
+            else { Energy = MaxEnergy; ClientInteractionFeedback(TEXT("Rested! Energy restored to 100.")); }
             break;
         case EAnimeLifeSpotType::Cafe:
-            if (bOwnsCafe) ClientInteractionFeedback(TEXT("You already own a cafe."));
-            else if (Coins < 160) ClientInteractionFeedback(TEXT("A cafe costs 160 coins."));
-            else { Coins -= 160; bOwnsCafe = true; ClientInteractionFeedback(TEXT("Cafe purchased! Work now pays 65 coins.")); }
+            switch (Purchase(Coins, bOwnsCafe, CafeCost))
+            {
+            case Result::Success: ClientInteractionFeedback(TEXT("Cafe purchased! Work now pays 65 coins.")); break;
+            case Result::AlreadyOwned: ClientInteractionFeedback(TEXT("You already own a cafe.")); break;
+            default: ClientInteractionFeedback(TEXT("A cafe costs 160 coins.")); break;
+            }
             break;
         }
     }
-    else if (const AAnimeLifeNPC* Neighbor = Cast<AAnimeLifeNPC>(Nearest); Neighbor && Neighbor->bSleeping)
-        ClientInteractionFeedback(TEXT("Your neighbor is sleeping. Come back after 07:00."));
-    else if (Cast<AAnimeLifeNPC>(Nearest) && Now - LastChatTime >= 20.f)
-    {
-        Coins = FMath::Min(100000000, Coins + 5);
-        LastChatTime = Now;
-        ClientInteractionFeedback(TEXT("Nice conversation! +5 coins."));
-    }
-    else if (Cast<AAnimeLifeNPC>(Nearest))
-        ClientInteractionFeedback(TEXT("Give your neighbor a moment before chatting again."));
+    else if (const AAnimeLifeNPC* Neighbor = Cast<AAnimeLifeNPC>(Nearest))
+        ChatWith(*Neighbor, Now);
 }
 
 void AAnimeLifeCharacter::ClientInteractionFeedback_Implementation(const FString& Message)
@@ -186,43 +276,62 @@ void AAnimeLifeCharacter::ClientInteractionFeedback_Implementation(const FString
 void AAnimeLifeCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (!IsLocallyControlled()) return;
-    if (!LifeHUD)
+    // Falling off the prototype island should not destroy the player and
+    // everything stored on their pawn. Recover at a free island spawn.
+    if (HasAuthority() && GetController() && GetActorLocation().Z < -300.f)
     {
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
         {
-            LifeHUD = CreateWidget<UAnimeLifeHUD>(PC, UAnimeLifeHUD::StaticClass());
-            if (LifeHUD) LifeHUD->AddToViewport();
+            if (TeleportTo(It->GetActorLocation(), It->GetActorRotation(), false, false))
+            {
+                GetCharacterMovement()->StopMovementImmediately();
+                ForceNetUpdate();
+                ClientInteractionFeedback(TEXT("Back on the island. Your belongings are safe."));
+                break;
+            }
         }
     }
-    FString Nearby = TEXT("Explore the island");
-    float BestDistanceSquared = FMath::Square(260.f);
-    for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+    if (!IsLocallyControlled())
     {
-        const AActor* Candidate = *It;
-        if (Candidate == this ||
-            (!Candidate->IsA<AAnimeLifeNPC>() && !Candidate->IsA<AAnimeLifeInteractionSpot>())) continue;
-        const float DistanceSquared = FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation());
-        if (DistanceSquared < BestDistanceSquared)
+        if (LifeHUD)
         {
-            BestDistanceSquared = DistanceSquared;
-            if (const AAnimeLifeInteractionSpot* Spot = Cast<AAnimeLifeInteractionSpot>(Candidate))
-            {
-                switch (Spot->SpotType)
-                {
-                case EAnimeLifeSpotType::Work: Nearby = TEXT("E: Work (+35 coins, +65 with cafe; 15s cooldown)"); break;
-                case EAnimeLifeSpotType::Home: Nearby = bOwnsHome ? TEXT("Your home") : TEXT("E: Buy home (100 coins)"); break;
-                case EAnimeLifeSpotType::Rest: Nearby = TEXT("E: Rest (restore energy)"); break;
-                case EAnimeLifeSpotType::Cafe: Nearby = bOwnsCafe ? TEXT("Your cafe") : TEXT("E: Buy cafe (160 coins)"); break;
-                }
-            }
-            else if (const AAnimeLifeNPC* Neighbor = Cast<AAnimeLifeNPC>(Candidate))
-            {
-                Nearby = Neighbor->bSleeping
-                    ? FString::Printf(TEXT("%s is sleeping (07:00-22:00 awake)"), *Neighbor->DisplayName)
-                    : FString::Printf(TEXT("E: Chat with %s (%s; 20s cooldown)"), *Neighbor->DisplayName, *Neighbor->Occupation);
-            }
+            LifeHUD->RemoveFromParent();
+            LifeHUD = nullptr;
         }
+        return;
+    }
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now < NextHUDUpdate) return;
+    NextHUDUpdate = Now + 0.2;
+    if (!LifeHUD)
+    {
+        if (APlayerController* PC = Cast<APlayerController>(GetController()); PC && PC->IsLocalController())
+        {
+            LifeHUD = CreateWidget<UAnimeLifeHUD>(PC, UAnimeLifeHUD::StaticClass());
+            if (LifeHUD) LifeHUD->AddToPlayerScreen();
+        }
+    }
+    if (!LifeHUD) return;
+
+    FString Nearby = TEXT("Explore the island");
+    const AActor* Candidate = FindNearbyInteraction();
+    if (const AAnimeLifeInteractionSpot* Spot = Cast<AAnimeLifeInteractionSpot>(Candidate))
+    {
+        switch (Spot->SpotType)
+        {
+        case EAnimeLifeSpotType::Work: Nearby = TEXT("E: Work (+35 coins, +65 with cafe; 15s cooldown)"); break;
+        case EAnimeLifeSpotType::Home: Nearby = bOwnsHome ? TEXT("Your home") : TEXT("E: Buy home (100 coins)"); break;
+        case EAnimeLifeSpotType::Rest: Nearby = TEXT("E: Rest (restore energy)"); break;
+        case EAnimeLifeSpotType::Cafe: Nearby = bOwnsCafe ? TEXT("Your cafe") : TEXT("E: Buy cafe (160 coins)"); break;
+        }
+    }
+    else if (const AAnimeLifeNPC* Neighbor = Cast<AAnimeLifeNPC>(Candidate))
+    {
+        const int32 Affinity = GetAffinity(Neighbor->ResidentId);
+        Nearby = Neighbor->bSleeping
+            ? FString::Printf(TEXT("%s is sleeping (07:00-22:00 awake)"), *Neighbor->DisplayName)
+            : FString::Printf(TEXT("E: Chat with %s (%s)\n%s | Rapport %d/100"),
+                *Neighbor->DisplayName, *Neighbor->Occupation, RelationshipLabel(Affinity), Affinity);
     }
     const AAnimeLifeWorldState* WorldState = GetWorld()->GetGameState<AAnimeLifeWorldState>();
     const int32 Day = WorldState ? WorldState->DayNumber : 1;
@@ -256,4 +365,5 @@ void AAnimeLifeCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     DOREPLIFETIME(AAnimeLifeCharacter, Energy);
     DOREPLIFETIME(AAnimeLifeCharacter, bOwnsHome);
     DOREPLIFETIME(AAnimeLifeCharacter, bOwnsCafe);
+    DOREPLIFETIME_CONDITION(AAnimeLifeCharacter, Relationships, COND_OwnerOnly);
 }

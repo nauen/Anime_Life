@@ -3,6 +3,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
 
 AAnimeLifeInteractionSpot::AAnimeLifeInteractionSpot()
 {

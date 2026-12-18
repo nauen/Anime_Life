@@ -2,7 +2,22 @@
 
 A player-driven virtual society where people choose their own lives rather than following fixed classes or quest chains.
 
-## Play the first prototype
+## Unreal Engine project
+
+The active game project is [Unreal/AnimeLife.uproject](Unreal/AnimeLife.uproject),
+targeting UE 5.5. See the [Unreal guide](Unreal/README.md) for building,
+multiplayer setup, persistent relationships, gameplay verification and known
+limitations.
+
+```sh
+python tools/validate_unreal.py
+python tools/test_life_rules.py
+```
+
+These checks validate structure and compile/test the reusable C++ gameplay
+rules; they do not compile Unreal Engine itself.
+
+## Play the older browser prototype
 
 Open `index.html` in a modern browser. No installation or external assets required. The prototype is a **2D offline single-player vertical slice**, not a 3D MMO.
 
@@ -22,4 +37,4 @@ The browser prototype validates basic interaction loops. A production game shoul
 
 ## Status
 
-First playable prototype: local simulation only. No networking, 3D assets, procedural generation, production persistence or automated playtesting yet.
+The 2D browser prototype is directly playable offline. The Unreal C++ island has server-authoritative gameplay, native UI, resident relationships, profile SaveGame persistence, replicated actors and dedicated-server build targets. The Unreal module still needs an actual UE 5.5 build, visual inspection and network playtest; it is not a production MMO.

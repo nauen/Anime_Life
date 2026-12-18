@@ -2,7 +2,6 @@
 """Dependency-free structural checks; not an Unreal compile or gameplay test."""
 from pathlib import Path
 import json
-import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,7 +33,8 @@ modules = {
     "AnimeLifeSaveGame": ["SchemaVersion", "Coins"],
     "AnimeLifeDayNightLight": ["Sunlight"],
     "AnimeLifeBlock": ["AAnimeLifeBlock"],
-    "AnimeLifeHUD": ["UpdateStatus"],
+    "AnimeLifeHUD": ["UpdateStatus", "RebuildWidget"],
+    "AnimeLifePlayerController": ["PawnLeavingGame"],
 }
 for module, symbols in modules.items():
     header = read(f"Source/AnimeLife/{module}.h")
@@ -61,15 +61,26 @@ mode_cpp = read("Source/AnimeLife/AnimeLifeGameMode.cpp")
 require("Replicated, BlueprintReadOnly" in spot_h, "SpotType should replicate")
 require("DOREPLIFETIME(AAnimeLifeInteractionSpot, SpotType)" in spot_cpp, "SpotType replication registration missing")
 require("LastInteractionRequestTime" in character_cpp, "Interaction RPC rate limit missing")
-require("void AAnimeLifeGameMode::StartPlay()" in mode_cpp, "Pre-BeginPlay world setup missing")
-require(mode_cpp.index("SpawnActor<APlayerStart>") < mode_cpp.index("Super::StartPlay()"), "PlayerStart must spawn before Super::StartPlay")
-require("SpawnActor<AAnimeLifeBlock>" in mode_cpp, "World blocks must use constructor-defined replicated meshes")
+require("void AAnimeLifeGameMode::InitGameState()" in mode_cpp, "Pre-login world setup missing")
+require("if (HasAuthority()) BuildIsland();" in mode_cpp, "Server island setup missing")
+require("SpawnActor<APlayerStart>" in mode_cpp, "PlayerStart creation missing")
+require("SpawnActorDeferred<AAnimeLifeBlock>" in mode_cpp, "World blocks must have their full spawn transform")
+require("DOREPLIFETIME_CONDITION(AAnimeLifeBlock, LayoutScale, COND_InitialOnly)" in read("Source/AnimeLife/AnimeLifeBlock.cpp"), "Block scale replication missing")
 require("SetStaticMesh(Cube.Object)" in read("Source/AnimeLife/AnimeLifeBlock.cpp"), "Block mesh must be defined in constructor")
 require('"UMG"' in read("Source/AnimeLife/AnimeLife.Build.cs"), "UMG module dependency missing")
 require("CreateWidget<UAnimeLifeHUD>" in character_cpp, "HUD creation missing")
 require("LifeHUD->UpdateStatus" in character_cpp, "HUD status update missing")
 require("LifeHUD->RemoveFromParent" in character_cpp, "HUD cleanup missing")
-require("SchemaVersion = 2" in read("Source/AnimeLife/AnimeLifeSaveGame.h"), "Expected save schema v2")
+require("SchemaVersion = 3" in read("Source/AnimeLife/AnimeLifeSaveGame.h"), "Expected save schema v3")
+require("Save->Relationships = Character->Relationships" in mode_cpp, "Relationship save missing")
+require("if (Save->SchemaVersion >= 3)" in mode_cpp, "Relationship load/migration missing")
+require("ReadOnlySlots.Add(Slot)" in mode_cpp, "Incompatible profile protection missing")
+require("DOREPLIFETIME_CONDITION(AAnimeLifeCharacter, Relationships, COND_OwnerOnly)" in character_cpp,
+        "Private relationships must replicate only to their owning client")
+require("DOREPLIFETIME(AAnimeLifeNPC, ResidentId)" in read("Source/AnimeLife/AnimeLifeNPC.cpp"), "Resident ID replication missing")
+require("AnimeLifeRules.h" in character_cpp, "Runtime must use the tested rules")
+require("Mode->SavePlayer(this)" in read("Source/AnimeLife/AnimeLifePlayerController.cpp"), "Pre-destruction profile save missing")
+require("FAnimeLifeRelationship" in read("Source/AnimeLife/AnimeLifeRelationship.h"), "Relationship data missing")
 
 for target in ("AnimeLife.Target.cs", "AnimeLifeEditor.Target.cs", "AnimeLifeServer.Target.cs"):
     require("ExtraModuleNames.Add(\"AnimeLife\")" in read(f"Source/{target}"), f"Module not registered in {target}")

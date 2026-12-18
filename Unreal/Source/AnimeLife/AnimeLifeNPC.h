@@ -16,6 +16,15 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
     UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category="Life")
+    FName ResidentId = NAME_None;
+
+    UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category="Life")
+    FString ConversationTopic = TEXT("It's good to see you.");
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life", meta=(ClampMin="1", ClampMax="15"))
+    int32 RapportGain = 8;
+
+    UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category="Life")
     FString DisplayName = TEXT("Neighbor");
 
     UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category="Life")

@@ -1,81 +1,149 @@
-# Anime Life — Unreal Engine 5
+# Anime Life — Unreal Engine 5.5
 
-This is the **Unreal Engine C++ vertical slice**, separate from the older browser experiment at the repository root.
+The Unreal C++ vertical slice is the main development project. The older 2D
+browser experiment remains available at the repository root. The current
+Unreal project is not a finished MMORPG and has not yet been compiled or run
+with Unreal Engine in the current development environment.
 
 ## Open and play
 
-1. Install Unreal Engine **5.5** with C++ development support (Visual Studio 2022 + Game development with C++ on Windows).
-2. Open `Unreal/AnimeLife.uproject` in Unreal Editor and allow Unreal to build the C++ module.
-3. Press **Play**. The built-in Entry map is used; `AAnimeLifeGameMode` creates a basic island from engine primitives during play.
-4. Controls: **WASD** move, **mouse** look, **Space** jump, **Shift** sprint, **E** interact.
-5. Find the workplace near (+1200,+1100) to earn coins; buy a home at (-1200,+1100) for 100 coins and a café at (+1200,-1200) for 160 coins. Work costs 20 energy; use the rest marker near (-350,+200) to restore energy. Four named neighbors wander around their home positions and offer basic interactions.
+1. Install Unreal Engine 5.5 and a supported C++ toolchain (on Windows,
+   Visual Studio 2022 with Game development with C++).
+2. Open `Unreal/AnimeLife.uproject` and let Unreal build the project.
+3. Press **Play**. The built-in Entry map is used; game mode initialization
+   creates a temporary coastal island before players join.
+4. **WASD** move, **mouse** look, **Space** jump, **Shift** sprint,
+   **E** interact with the closest nearby resident or activity.
 
-## What is implemented
+| Activity | Approximate coordinates in cm | Gameplay |
+| --- | --- | --- |
+| Work | (+1200, +730) | Earn 35 coins (65 with a café), spend 20 energy, 15-second cooldown |
+| Home | (-1200, +730) | Buy personal ownership flag for 100 coins |
+| Café | (+1200, -830) | Buy personal business flag for 160 coins |
+| Rest | (-350, +200) | Restore energy to 100 |
+| Residents | Central village | Talk, gain rapport and establish friendships |
 
-- Native C++ third-person character, spring-arm camera and movement.
-- Server-authoritative interaction RPC, replicated money and ownership flags.
-- Runtime-generated test island, roads, buildings and trees; four server-driven roaming NPC actors with replicated positions, names and occupations.
-- Replicated world clock (20 real minutes per game day) and day counter, now driving a dynamic directional sunlight actor.
-- Basic NPC daily schedules: neighbors roam between 07:00 and 22:00 and stop to sleep at night; chatting with sleeping NPCs is rejected on the server.
-- Separate proximity interaction markers for workplace, house, café and rest. Spot types replicate to clients so their local prompts match the server.
-- Server-side work cooldown (15 seconds) and chat cooldown (20 seconds); sprint speed also set on the server.
-- Owner-only client RPC for successful transactions, insufficient funds, and cooldown feedback.
-- Server-managed, replicated energy meter (100 max); work consumes 20 energy and a rest spot restores it.
-- Versioned server-side Unreal SaveGame profiles (schema v2, backward-compatible loading of v1 saves) for standalone sessions or players with a valid online unique ID. Profiles save every 60 seconds and on logout.
-- Dedicated-server target configuration.
-- Debug HUD text for controls, coins and nearby interactions.
+Home and café purchases are currently personal progression flags rather than
+exclusive properties or physically functional businesses.
 
-## Limitations
+## Social simulation
 
-This is **not** a production-ready MMO. Geometry is temporary blockout art, NPCs use basic collision-free wandering and a single sleep rule rather than navigation/behavior trees, profile persistence requires either standalone play or a valid authenticated online unique ID; anonymous multiplayer profiles intentionally are not persisted, there is no production database, account/login integration, social simulation, anime shaders, character animation, gameplay UI, streaming world, matchmaking or load-tested scalability. Sprint speed is currently client-side and requires server-side validation before production. Work and NPC interaction have basic server-side cooldowns but no full economy, rate limiting, identity or anti-cheat system.
+Four residents have stable internal IDs, distinct conversation topics,
+occupations, and rapport gains. They wander between 07:00 and 22:00 and stop
+to sleep at night.
 
-**Unverified:** These files were committed through GitHub but have **not** been compiled, launched or visually tested in Unreal Editor in this environment. Fix any engine-version-specific build issues before treating the slice as playable.
+Successful conversations increase a **separate relationship score for each
+player/resident pair**. They no longer create currency. A server-side
+20-second cooldown applies independently to each resident, and sleeping
+residents cannot be approached for conversation. The relationship levels are:
 
-## Multiplayer
+| Rapport | Relationship |
+| --- | --- |
+| 0–19 | Stranger |
+| 20–49 | Acquaintance |
+| 50–79 | Friend |
+| 80–100 | Close friend |
 
-Unreal's replicated `ACharacter` movement and `ServerInteract` RPC are the starting point for network play. To test locally, use the Unreal Editor Play dropdown: **Number of Players = 2**, **Net Mode = Play As Listen Server**, or enable **Run Dedicated Server** in multiplayer play settings. A packaged dedicated-server build requires a suitable Unreal source build and server build setup.
+Relationships replicate only to the player's owning client and are persisted in
+the player's v3 SaveGame. Older v1 and v2 saves continue to load with empty
+relationship lists. The HUD shows the nearest resident's role, relationship
+level and current rapport. The prototype uses authored one-line conversations;
+it does not have generative dialogue, romance, NPC-to-NPC relationships or
+complex personal goals yet.
 
-## Next implementation milestones
+## World and multiplayer
 
-1. Compile and test in Unreal Editor; fix any build/runtime issues; replace debug text with UMG HUD and feedback.
-2. Replace prototype SaveGame slots with a transactional database, secure account identity, backup/recovery and durable property/transaction records.
-3. Replace blockout with authored anime-style environments and a cel-shading pipeline.
-4. Implement NPC needs, schedules, relationships and meaningful player-driven economic loops.
-5. Add replication relevance, interest management, anti-cheat validation and load tests.
+- Native third-person character, spring-arm camera and replicated movement.
+- Server-authoritative proximity interactions, work, property flags, energy
+  and friendship progression.
+- One runtime island with eight spawn points, roads, building and tree
+  blockouts. Block scale and palette tint replicate explicitly for new clients.
+- A 20-real-minute game day with a replicated clock, moving sunlight, native
+  sky atmosphere, real-time skylight and a blue nighttime fill light. Dedicated
+  servers skip lighting updates.
+- Native UMG overlay with server-confirmed feedback, energy, money, time and
+  interaction context. The widget tree is created before Slate reconstruction;
+  local UI refresh is limited to five times per second.
+- Falling below the prototype island attempts to return the same pawn to a
+  safe spawn point rather than losing its progress.
+- Game, Editor and dedicated Server build targets.
 
-See [Epic's networking overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/networking-overview-for-unreal-engine) and [dedicated server guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine).
+In the editor, test with **Number of Players = 2** and **Play As Listen
+Server**. Also test with a dedicated server and clients. A packaged dedicated
+server requires a compatible Unreal source build and server build setup.
 
-## Validation
+## Persistence and security
 
-The GitHub workflow runs `python tools/validate_unreal.py` to check file presence, declared symbols, input mappings and target registration. It is a **static structural check**, not an Unreal build. A local Unreal Editor compile and PIE multiplayer test are required before the code can be called verified.
+Standalone mode stores one local profile. Network profiles are saved only if
+Unreal provides a valid unique player ID. The ID is hashed into a filename;
+this is not authentication. No authenticated online service is configured by
+default. Anonymous network clients do not share a save slot and are not
+persisted.
 
-## Persistence and security notes
+The server attempts to save every 60 seconds, on logout, and before the custom
+player controller destroys a departing pawn. Unreadable/unsupported save
+versions are protected against overwrite for the current server session.
+v3 stores coins, energy, property flags and resident relationship scores;
+invalid relationship values are clamped, duplicate or absent IDs discarded,
+and the relationship list capped at 256 entries.
 
-Standalone mode stores one local profile in Unreal's SaveGame directory. On a network server, a profile is saved **only** if Unreal supplies a valid player unique ID. The ID is hashed into a filename; hashing is not authentication. Integrate a trusted online identity provider before accepting network saves as secure. Anonymous network clients are deliberately not given a shared profile slot. The prototype uses synchronous saves and has no transactional rollback, durable purchase ledger, crash-consistency guarantees, migration system beyond a version check, or distributed storage. Do not use this implementation for real-money economies.
+This uses synchronous local disk writes, not database transactions. Cooldowns
+and the world clock are not persisted across reconnects/restarts; there is no
+durable economic ledger, authenticated account service, crash-consistency or
+exclusive property ownership. Do not use the prototype for real-money
+transactions or production servers.
 
-## Current graphics
+## Build and verification
 
-The day/night cycle rotates a directional light and adjusts its intensity/color. The Entry map does not yet include a complete sky atmosphere, skylight, post-process volume or authored anime materials. At night, the scene may be very dark. A real visual pass requires an Unreal Editor test and a proper level with sky/ambient lighting and cel-shaded assets.
-
-## Reproducible local build (Unreal Engine 5.5)
-
-A build requires a locally installed Unreal Engine 5.5 toolchain; GitHub's lightweight Python CI cannot compile the game.
-
-On Windows PowerShell, with Unreal installed in the standard Epic Launcher directory:
+From the repository root, on Windows PowerShell:
 
 ```powershell
 $env:UE_ENGINE_ROOT = "C:\Program Files\Epic Games\UE_5.5"
 .\tools\build_unreal.ps1 -Target Editor -Platform Win64
 ```
 
-Run those commands from the **repository root**. On a source-built Linux Unreal installation, set `UE_ENGINE_ROOT` to that engine root and use `-Platform Linux`. The build helper exits with an error on compiler failure. After a successful build, open `Unreal/AnimeLife.uproject` in the editor and run Play In Editor. Use at least two players in PIE to check that interaction marker types, NPC state and world time match between clients. The spawn point is created in `StartPlay` before the parent implementation begins play. Runtime buildings now use a dedicated replicated block class whose mesh is assigned in the constructor, so clients can instantiate the same mesh without relying on a server-only component mutation.
+For a source-built Linux engine, set `UE_ENGINE_ROOT` to the engine directory
+and select `-Platform Linux` with PowerShell 7. The helper exits on compiler
+failure. Open the project and run Play In Editor after a successful build.
 
-## Technical safety checks
+The lightweight validation requires Python 3 and a GNU-compatible C++ compiler:
 
-The server limits interaction requests to one every 0.2 seconds per player and caps currency at 100 million coins. This is only elementary abuse protection, not production anti-cheat. The save system still uses synchronous disk I/O, and no authenticated online service is configured by default.
+```sh
+python tools/validate_unreal.py
+python tools/test_life_rules.py
+```
 
-## Runtime UMG HUD
+The first command checks source structure. The second compiles the **same
+engine-independent C++ rules used by the game server** and tests work,
+purchases, currency/energy bounds, sleeping residents, independent conversation
+cooldowns and relationship levels, including 10,000 simulation steps. Both
+commands are included in GitHub Actions. Neither compiles Unreal or verifies
+the network, UMG, SaveGame serializer, material palette, or rendering.
 
-The player pawn now creates a native `UAnimeLifeHUD` widget for its locally controlled player controller. It displays the replicated day/time, coins, energy, owned properties, nearby interaction prompt, recent server-confirmed feedback, and an energy progress bar. No UMG Blueprint assets are required. The widget is removed when the pawn ends play.
+Before accepting the Unreal slice as playable, perform the following
+engine-based checks:
 
-The HUD is a first functional UI pass: its fixed 440×150 layout is not yet responsive, localized, gamepad-navigable or art-directed. It replaces the prior on-screen debug messages; game logic and purchases remain server-authoritative.
+1. Build the Editor, Game and Server targets.
+2. Enter standalone play; verify ground collision, movement and HUD.
+3. Work, buy a home/café, rest, and build a friendship. Walk off the island
+   and check that the same character returns with progress intact.
+4. Leave and reload a v3 profile; verify the relationship and other values.
+   Repeat with a v1/v2 profile and a deliberately unsupported schema fixture.
+5. Join with two clients. Confirm that relationship scores differ per player,
+   that clients cannot change server economics, and that late joins see the
+   correct building scale/tint, NPCs and world clock.
+6. Verify sunrise/noon/sunset/night visually, including usable nighttime
+   lighting and the material Color parameter on engine basic shapes.
+
+## Development priorities
+
+The island and characters still use simple temporary primitive geometry. There
+is no final anime shader, authored character rig, animation, interior, terrain
+streaming, scalable simulation, online database or measured concurrency target.
+Further priorities are Unreal compilation/PIE tests, secure account and world
+persistence, production-quality anime art, real NPC planning/navigation,
+player-owned buildings and businesses, and replication/load testing.
+
+Engine API references: [networking overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/networking-overview-for-unreal-engine),
+[dedicated servers](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine),
+[UE 5.5 SkyLight real-time capture](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/Components/USkyLightComponent/SetRealTimeCapture?application_version=5.5).
