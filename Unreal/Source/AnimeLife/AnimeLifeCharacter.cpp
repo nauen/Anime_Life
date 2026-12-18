@@ -239,6 +239,16 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
     }
 }
 
+void AAnimeLifeCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (LifeHUD)
+    {
+        LifeHUD->RemoveFromParent();
+        LifeHUD = nullptr;
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
 void AAnimeLifeCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
