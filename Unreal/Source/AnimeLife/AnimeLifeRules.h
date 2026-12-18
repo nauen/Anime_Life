@@ -1,4 +1,6 @@
 #pragma once
+#include <cmath>
+#include <limits>
 
 // Pure gameplay rules. Kept free of Unreal types so CI can execute the same
 // calculations that the authoritative game server uses.
@@ -73,5 +75,52 @@ namespace AnimeLifeRules
         Affinity = Clamp(Clamp(Affinity, 0, MaxAffinity) + Clamp(RapportGain, 1, 15), 0, MaxAffinity);
         LastChat = Now;
         return Result::Success;
+    }
+
+    // Calendar arithmetic is independent of frame rate and handles large
+    // time jumps without overflowing the persisted day counter.
+    constexpr int DaysPerSeason = 28;
+    enum class Season { Spring, Summer, Autumn, Winter };
+    enum class ResidentActivity { Sleeping, Morning, Work, Leisure, Social };
+
+    constexpr Season SeasonForDay(int Day)
+    {
+        return static_cast<Season>(((Day < 1 ? 1 : Day) - 1) / DaysPerSeason % 4);
+    }
+
+    inline void AdvanceClock(int& Day, float& Hour, double DeltaSeconds, double SecondsPerDay)
+    {
+        if (!std::isfinite(DeltaSeconds) || !std::isfinite(SecondsPerDay) ||
+            DeltaSeconds <= 0.0 || SecondsPerDay <= 0.0) return;
+        const double Advance = (DeltaSeconds / SecondsPerDay) * 24.0;
+        if (!std::isfinite(Advance)) return;
+        if (Day < 1) Day = 1;
+        if (!std::isfinite(Hour) || Hour < 0.f || Hour >= 24.f) Hour = 0.f;
+        const double Total = static_cast<double>(Hour) + Advance;
+        if (!std::isfinite(Total)) return;
+        const double Days = std::floor(Total / 24.0);
+        const int Capacity = (std::numeric_limits<int>::max)() - Day;
+        Day += Days >= Capacity ? Capacity : static_cast<int>(Days);
+        Hour = static_cast<float>(std::fmod(Total, 24.0));
+        // Rounding a value just below midnight to float must not leave Hour=24.
+        if (Hour >= 24.f)
+        {
+            Hour = 0.f;
+            if (Day < (std::numeric_limits<int>::max)()) ++Day;
+        }
+    }
+
+    // Four schedules: artist, student, surfer, gardener. Hours are world time,
+    // so every client sees the same activity even without a nearby player.
+    constexpr ResidentActivity ActivityForHour(int Lifestyle, float Hour)
+    {
+        if (Hour >= 22.f || Hour < 7.f) return ResidentActivity::Sleeping;
+        const float Starts[] = {9.f, 8.f, 7.f, 7.f};
+        const float Ends[] = {14.f, 15.f, 12.f, 13.f};
+        const int Index = Clamp(Lifestyle, 0, 3);
+        if (Hour < Starts[Index]) return ResidentActivity::Morning;
+        if (Hour < Ends[Index]) return ResidentActivity::Work;
+        if (Hour < 18.f) return ResidentActivity::Leisure;
+        return ResidentActivity::Social;
     }
 }

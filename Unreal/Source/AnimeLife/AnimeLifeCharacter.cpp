@@ -112,6 +112,17 @@ void AAnimeLifeCharacter::ServerInteract_Implementation() { PerformInteraction()
 
 namespace
 {
+    const TCHAR* SeasonLabel(int32 Day)
+    {
+        switch (AnimeLifeRules::SeasonForDay(Day))
+        {
+        case AnimeLifeRules::Season::Summer: return TEXT("Summer");
+        case AnimeLifeRules::Season::Autumn: return TEXT("Autumn");
+        case AnimeLifeRules::Season::Winter: return TEXT("Winter");
+        default: return TEXT("Spring");
+        }
+    }
+
     const TCHAR* RelationshipLabel(int32 Affinity)
     {
         switch (AnimeLifeRules::Level(Affinity))
@@ -330,15 +341,15 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
         const int32 Affinity = GetAffinity(Neighbor->ResidentId);
         Nearby = Neighbor->bSleeping
             ? FString::Printf(TEXT("%s is sleeping (07:00-22:00 awake)"), *Neighbor->DisplayName)
-            : FString::Printf(TEXT("E: Chat with %s (%s)\n%s | Rapport %d/100"),
-                *Neighbor->DisplayName, *Neighbor->Occupation, RelationshipLabel(Affinity), Affinity);
+            : FString::Printf(TEXT("E: Chat with %s (%s) | %s\n%s | Rapport %d/100"),
+                *Neighbor->DisplayName, *Neighbor->Occupation, *Neighbor->CurrentActivity, RelationshipLabel(Affinity), Affinity);
     }
     const AAnimeLifeWorldState* WorldState = GetWorld()->GetGameState<AAnimeLifeWorldState>();
     const int32 Day = WorldState ? WorldState->DayNumber : 1;
     const float Hour = WorldState ? WorldState->TimeOfDay : 8.f;
     const FString Status = FString::Printf(
-        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Energy: %d | Home: %s | Cafe: %s\nWASD move | Mouse look | Space jump | Shift sprint"),
-        Day, FMath::FloorToInt(Hour), FMath::FloorToInt(FMath::Frac(Hour) * 60.f),
+        TEXT("ANIME LIFE | %s | Day %d | %02d:%02d | Coins: %d | Energy: %d | Home: %s | Cafe: %s\nWASD move | Mouse look | Space jump | Shift sprint"),
+        SeasonLabel(Day), Day, FMath::FloorToInt(Hour), FMath::FloorToInt(FMath::Frac(Hour) * 60.f),
         Coins, Energy, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"));
     if (LifeHUD)
     {

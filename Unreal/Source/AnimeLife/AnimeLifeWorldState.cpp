@@ -1,4 +1,5 @@
 #include "AnimeLifeWorldState.h"
+#include "AnimeLifeRules.h"
 #include "Net/UnrealNetwork.h"
 
 AAnimeLifeWorldState::AAnimeLifeWorldState()
@@ -10,14 +11,8 @@ AAnimeLifeWorldState::AAnimeLifeWorldState()
 void AAnimeLifeWorldState::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (!HasAuthority() || RealSecondsPerGameDay <= 0.f) return;
-    TimeOfDay += DeltaSeconds * 24.f / RealSecondsPerGameDay;
-    if (TimeOfDay >= 24.f)
-    {
-        const int32 DaysPassed = FMath::FloorToInt(TimeOfDay / 24.f);
-        TimeOfDay = FMath::Fmod(TimeOfDay, 24.f);
-        DayNumber += DaysPassed;
-    }
+    if (!HasAuthority()) return;
+    AnimeLifeRules::AdvanceClock(DayNumber, TimeOfDay, DeltaSeconds, RealSecondsPerGameDay);
 }
 
 void AAnimeLifeWorldState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

@@ -11,6 +11,7 @@ class ANIMELIFE_API AAnimeLifeGameMode : public AGameModeBase
 public:
     AAnimeLifeGameMode();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void InitGameState() override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
@@ -21,6 +22,10 @@ public:
 private:
     void SaveOnlinePlayers();
     void BuildIsland();
+    void LoadWorld();
+    void SaveWorld();
+    FString GetWorldSlot() const;
+    bool bWorldSaveReady = false;
     TSet<FString> ReadOnlySlots;
     void LoadPlayer(APlayerController* Controller);
     FString GetProfileSlot(AController* Controller) const;

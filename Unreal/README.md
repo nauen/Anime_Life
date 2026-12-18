@@ -29,8 +29,11 @@ exclusive properties or physically functional businesses.
 ## Social simulation
 
 Four residents have stable internal IDs, distinct conversation topics,
-occupations, and rapport gains. They wander between 07:00 and 22:00 and stop
-to sleep at night.
+occupations, and rapport gains. They follow occupation-specific schedules: morning time at home, work at
+different destinations, leisure areas during the afternoon, a shared social
+area after 18:00, and a return home after 22:00. They sleep only when they have
+arrived home. The current movement is direct and does not have obstacle-aware
+navigation.
 
 Successful conversations increase a **separate relationship score for each
 player/resident pair**. They no longer create currency. A server-side
@@ -58,7 +61,7 @@ complex personal goals yet.
   and friendship progression.
 - One runtime island with eight spawn points, roads, building and tree
   blockouts. Block scale and palette tint replicate explicitly for new clients.
-- A 20-real-minute game day with a replicated clock, moving sunlight, native
+- A 20-real-minute game day with a replicated, saved calendar, four 28-day seasons, moving sunlight, native
   sky atmosphere, real-time skylight and a blue nighttime fill light. Dedicated
   servers skip lighting updates.
 - Native UMG overlay with server-confirmed feedback, energy, money, time and
@@ -87,8 +90,11 @@ v3 stores coins, energy, property flags and resident relationship scores;
 invalid relationship values are clamped, duplicate or absent IDs discarded,
 and the relationship list capped at 256 entries.
 
-This uses synchronous local disk writes, not database transactions. Cooldowns
-and the world clock are not persisted across reconnects/restarts; there is no
+This uses synchronous local disk writes, not database transactions. The calendar is saved separately every 60 seconds and on normal GameMode
+teardown, using separate standalone and server slots. It resumes from the most
+recent checkpoint rather than simulating real-world time while offline. Use
+separate save directories for independent server worlds. Cooldowns are not
+persisted across reconnects/restarts; there is no
 durable economic ledger, authenticated account service, crash-consistency or
 exclusive property ownership. Do not use the prototype for real-money
 transactions or production servers.
@@ -116,7 +122,7 @@ python tools/test_life_rules.py
 The first command checks source structure. The second compiles the **same
 engine-independent C++ rules used by the game server** and tests work,
 purchases, currency/energy bounds, sleeping residents, independent conversation
-cooldowns and relationship levels, including 10,000 simulation steps. Both
+cooldowns and relationship levels, calendar arithmetic and occupational schedules, including 34,000 simulation and calendar steps. Both
 commands are included in GitHub Actions. Neither compiles Unreal or verifies
 the network, UMG, SaveGame serializer, material palette, or rendering.
 
@@ -129,13 +135,20 @@ engine-based checks:
    and check that the same character returns with progress intact.
 4. Leave and reload a v3 profile; verify the relationship and other values.
    Repeat with a v1/v2 profile and a deliberately unsupported schema fixture.
-5. Join with two clients. Confirm that relationship scores differ per player,
+5. Restart the world and verify that the saved day/time resumes. Confirm all four schedules and the season label.
+6. Join with two clients. Confirm that relationship scores differ per player,
    that clients cannot change server economics, and that late joins see the
    correct building scale/tint, NPCs and world clock.
-6. Verify sunrise/noon/sunset/night visually, including usable nighttime
+7. Verify sunrise/noon/sunset/night visually, including usable nighttime
    lighting and the material Color parameter on engine basic shapes.
 
 ## Development priorities
+
+The Unreal Automation tests under `AnimeLife.Persistence` serialize and
+deserialize profiles and the world calendar entirely in memory. After an
+Editor build, run them via **Tools > Test Automation** (or the Session Frontend
+Automation tab) with the AnimeLife filter. They are authored but have not been
+run in Unreal here.
 
 The island and characters still use simple temporary primitive geometry. There
 is no final anime shader, authored character rig, animation, interior, terrain

@@ -7,6 +7,7 @@
 #include "AnimeLifeDayNightLight.h"
 #include "AnimeLifeInteractionSpot.h"
 #include "AnimeLifeSaveGame.h"
+#include "AnimeLifeWorldSaveGame.h"
 #include "AnimeLifeRules.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
@@ -43,7 +44,11 @@ void AAnimeLifeGameMode::SpawnBlock(const FVector& Position, const FVector& Scal
 void AAnimeLifeGameMode::InitGameState()
 {
     Super::InitGameState();
-    if (HasAuthority()) BuildIsland();
+    if (HasAuthority())
+    {
+        LoadWorld();
+        BuildIsland();
+    }
 }
 
 void AAnimeLifeGameMode::BeginPlay()
@@ -51,6 +56,56 @@ void AAnimeLifeGameMode::BeginPlay()
     Super::BeginPlay();
     if (!HasAuthority()) return;
     GetWorldTimerManager().SetTimer(AutosaveTimer, this, &AAnimeLifeGameMode::SaveOnlinePlayers, 60.f, true);
+}
+
+void AAnimeLifeGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (HasAuthority())
+    {
+        GetWorldTimerManager().ClearTimer(AutosaveTimer);
+        SaveWorld();
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
+FString AAnimeLifeGameMode::GetWorldSlot() const
+{
+    return GetNetMode() == NM_Standalone ? TEXT("AnimeLife_World_Local") : TEXT("AnimeLife_World_Server");
+}
+
+void AAnimeLifeGameMode::LoadWorld()
+{
+    AAnimeLifeWorldState* State = GetGameState<AAnimeLifeWorldState>();
+    if (!State) return;
+    const FString Slot = GetWorldSlot();
+    if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+    {
+        const UAnimeLifeWorldSaveGame* Save = Cast<UAnimeLifeWorldSaveGame>(
+            UGameplayStatics::LoadGameFromSlot(Slot, 0));
+        if (!Save || Save->SchemaVersion != 1)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("AnimeLife: invalid world save; writes disabled for %s"), *Slot);
+            return;
+        }
+        State->DayNumber = FMath::Max(1, Save->DayNumber);
+        State->TimeOfDay = FMath::IsFinite(Save->TimeOfDay) && Save->TimeOfDay >= 0.f && Save->TimeOfDay < 24.f
+            ? Save->TimeOfDay : 8.f;
+    }
+    bWorldSaveReady = true;
+}
+
+void AAnimeLifeGameMode::SaveWorld()
+{
+    if (!bWorldSaveReady) return;
+    const AAnimeLifeWorldState* State = GetGameState<AAnimeLifeWorldState>();
+    if (!State) return;
+    UAnimeLifeWorldSaveGame* Save = Cast<UAnimeLifeWorldSaveGame>(
+        UGameplayStatics::CreateSaveGameObject(UAnimeLifeWorldSaveGame::StaticClass()));
+    if (!Save) return;
+    Save->DayNumber = State->DayNumber;
+    Save->TimeOfDay = State->TimeOfDay;
+    if (!UGameplayStatics::SaveGameToSlot(Save, GetWorldSlot(), 0))
+        UE_LOG(LogTemp, Warning, TEXT("AnimeLife: failed to save world calendar"));
 }
 
 void AAnimeLifeGameMode::BuildIsland()
@@ -117,6 +172,14 @@ void AAnimeLifeGameMode::BuildIsland()
         TEXT("Have you noticed how the trees change in the evening?")
     };
     const int32 Gains[] = { 8, 6, 10, 7 };
+    const FVector WorkAnchors[] = {
+        FVector(-1750, 650, 0), FVector(600, 1100, 0),
+        FVector(2500, -1800, 0), FVector(-1800, -1700, 0)
+    };
+    const FVector LeisureAnchors[] = {
+        FVector(-1800, 1800, 0), FVector(1700, 1900, 0),
+        FVector(2400, 900, 0), FVector(-2200, 400, 0)
+    };
     for (int32 I = 0; I < 4; ++I)
     {
         AAnimeLifeNPC* Neighbor = GetWorld()->SpawnActor<AAnimeLifeNPC>(Neighbors[I], FRotator::ZeroRotator);
@@ -125,6 +188,9 @@ void AAnimeLifeGameMode::BuildIsland()
             Neighbor->ResidentId = FName(ResidentIds[I]);
             Neighbor->ConversationTopic = Topics[I];
             Neighbor->RapportGain = Gains[I];
+            Neighbor->LifestyleIndex = I;
+            Neighbor->WorkAnchor = WorkAnchors[I];
+            Neighbor->LeisureAnchor = LeisureAnchors[I];
             Neighbor->DisplayName = Names[I];
             Neighbor->Occupation = Jobs[I];
         }
@@ -235,6 +301,7 @@ void AAnimeLifeGameMode::Logout(AController* Exiting)
 void AAnimeLifeGameMode::SaveOnlinePlayers()
 {
     if (!HasAuthority()) return;
+    SaveWorld();
     for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
         if (APlayerController* Controller = It->Get())
             SavePlayer(Controller);

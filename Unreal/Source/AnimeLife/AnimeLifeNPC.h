@@ -39,6 +39,21 @@ public:
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
     bool bSleeping = false;
 
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
+    FString CurrentActivity = TEXT("Morning routine");
+
+    UPROPERTY(EditAnywhere, Category="Schedule", meta=(ClampMin="0", ClampMax="3"))
+    int32 LifestyleIndex = 0;
+
+    UPROPERTY(EditAnywhere, Category="Schedule")
+    FVector WorkAnchor = FVector::ZeroVector;
+
+    UPROPERTY(EditAnywhere, Category="Schedule")
+    FVector LeisureAnchor = FVector::ZeroVector;
+
+    UPROPERTY(EditAnywhere, Category="Schedule")
+    FVector SocialAnchor = FVector(100.f, -150.f, 0.f);
+
 private:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Body;
@@ -48,5 +63,6 @@ private:
     FVector HomePosition;
     FVector Destination;
     float WaitRemaining = 0.f;
+    int32 ActiveSchedule = -1;
     void ChooseDestination();
 };

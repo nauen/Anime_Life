@@ -31,6 +31,7 @@ modules = {
     "AnimeLifeWorldState": ["TimeOfDay", "DayNumber"],
     "AnimeLifeInteractionSpot": ["EAnimeLifeSpotType"],
     "AnimeLifeSaveGame": ["SchemaVersion", "Coins"],
+    "AnimeLifeWorldSaveGame": ["SchemaVersion", "DayNumber", "TimeOfDay"],
     "AnimeLifeDayNightLight": ["Sunlight"],
     "AnimeLifeBlock": ["AAnimeLifeBlock"],
     "AnimeLifeHUD": ["UpdateStatus", "RebuildWidget"],
@@ -41,7 +42,7 @@ for module, symbols in modules.items():
     implementation = read(f"Source/AnimeLife/{module}.cpp")
     for symbol in symbols:
         require(symbol in header, f"{module}.h lacks {symbol}")
-        require(symbol in implementation or module == "AnimeLifeSaveGame" or symbol == "EAnimeLifeSpotType",
+        require(symbol in implementation or module in ("AnimeLifeSaveGame", "AnimeLifeWorldSaveGame") or symbol == "EAnimeLifeSpotType",
                 f"{module}.cpp lacks {symbol}")
     require(f'#include "{module}.h"' in implementation, f"{module}.cpp missing own header")
 
@@ -62,7 +63,10 @@ require("Replicated, BlueprintReadOnly" in spot_h, "SpotType should replicate")
 require("DOREPLIFETIME(AAnimeLifeInteractionSpot, SpotType)" in spot_cpp, "SpotType replication registration missing")
 require("LastInteractionRequestTime" in character_cpp, "Interaction RPC rate limit missing")
 require("void AAnimeLifeGameMode::InitGameState()" in mode_cpp, "Pre-login world setup missing")
-require("if (HasAuthority()) BuildIsland();" in mode_cpp, "Server island setup missing")
+require("LoadWorld();" in mode_cpp and "BuildIsland();" in mode_cpp, "Server island setup missing")
+require("SaveWorld();" in mode_cpp and "bWorldSaveReady" in mode_cpp, "World save lifecycle missing")
+require("AdvanceClock(DayNumber, TimeOfDay" in read("Source/AnimeLife/AnimeLifeWorldState.cpp"), "Tested calendar rules missing")
+require("ActivityForHour" in read("Source/AnimeLife/AnimeLifeNPC.cpp"), "Resident schedules missing")
 require("SpawnActor<APlayerStart>" in mode_cpp, "PlayerStart creation missing")
 require("SpawnActorDeferred<AAnimeLifeBlock>" in mode_cpp, "World blocks must have their full spawn transform")
 require("DOREPLIFETIME_CONDITION(AAnimeLifeBlock, LayoutScale, COND_InitialOnly)" in read("Source/AnimeLife/AnimeLifeBlock.cpp"), "Block scale replication missing")

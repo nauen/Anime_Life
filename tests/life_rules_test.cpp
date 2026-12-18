@@ -110,11 +110,82 @@ void TestLongSimulation()
     CHECK(Cafe && Affinity == MaxAffinity && Coins > 10000);
 }
 
+void TestCalendar()
+{
+    int Day = 1;
+    float Hour = 8.f;
+    AdvanceClock(Day, Hour, 1200, 1200);
+    CHECK(Day == 2 && Hour == 8.f);
+    AdvanceClock(Day, Hour, 2400, 1200);
+    CHECK(Day == 4 && Hour == 8.f);
+    Hour = 23.5f;
+    AdvanceClock(Day, Hour, 25, 1200);
+    CHECK(Day == 5 && Hour == 0.f);
+    AdvanceClock(Day, Hour, -1, 1200);
+    CHECK(Day == 5 && Hour == 0.f);
+    AdvanceClock(Day, Hour, 100, 0);
+    CHECK(Day == 5 && Hour == 0.f);
+    AdvanceClock(Day, Hour, std::numeric_limits<double>::infinity(), 1200);
+    CHECK(Day == 5 && Hour == 0.f);
+    CHECK(SeasonForDay(1) == Season::Spring);
+    CHECK(SeasonForDay(28) == Season::Spring);
+    CHECK(SeasonForDay(29) == Season::Summer);
+    CHECK(SeasonForDay(56) == Season::Summer);
+    CHECK(SeasonForDay(57) == Season::Autumn);
+    CHECK(SeasonForDay(84) == Season::Autumn);
+    CHECK(SeasonForDay(85) == Season::Winter);
+    CHECK(SeasonForDay(112) == Season::Winter);
+    CHECK(SeasonForDay(113) == Season::Spring);
+    CHECK(SeasonForDay(-4) == Season::Spring);
+    Day = std::numeric_limits<int>::max() - 1;
+    Hour = 0.f;
+    AdvanceClock(Day, Hour, 2400, 1200);
+    CHECK(Day == std::numeric_limits<int>::max() && Hour == 0.f);
+    Day = 1;
+    Hour = 0.f;
+    for (int Step = 0; Step < 24000; ++Step)
+    {
+        AdvanceClock(Day, Hour, 1, 1200);
+        CHECK(Hour >= 0.f && Hour < 24.f);
+    }
+    const double ElapsedHours = (Day - 1) * 24.0 + Hour;
+    CHECK(std::abs(ElapsedHours - 480.0) < 0.1);
+}
+
+void TestSchedules()
+{
+    using A = ResidentActivity;
+    for (int Lifestyle = 0; Lifestyle < 4; ++Lifestyle)
+    {
+        CHECK(ActivityForHour(Lifestyle, 0.f) == A::Sleeping);
+        CHECK(ActivityForHour(Lifestyle, 6.99f) == A::Sleeping);
+        CHECK(ActivityForHour(Lifestyle, 10.f) == A::Work);
+        CHECK(ActivityForHour(Lifestyle, 17.f) == A::Leisure);
+        CHECK(ActivityForHour(Lifestyle, 18.f) == A::Social);
+        CHECK(ActivityForHour(Lifestyle, 21.99f) == A::Social);
+        CHECK(ActivityForHour(Lifestyle, 22.f) == A::Sleeping);
+    }
+    CHECK(ActivityForHour(0, 7.f) == A::Morning);
+    CHECK(ActivityForHour(0, 9.f) == A::Work);
+    CHECK(ActivityForHour(0, 14.f) == A::Leisure);
+    CHECK(ActivityForHour(1, 7.99f) == A::Morning);
+    CHECK(ActivityForHour(1, 8.f) == A::Work);
+    CHECK(ActivityForHour(1, 15.f) == A::Leisure);
+    CHECK(ActivityForHour(2, 7.f) == A::Work);
+    CHECK(ActivityForHour(2, 12.f) == A::Leisure);
+    CHECK(ActivityForHour(3, 7.f) == A::Work);
+    CHECK(ActivityForHour(3, 13.f) == A::Leisure);
+    CHECK(ActivityForHour(-1, 7.f) == A::Morning);
+    CHECK(ActivityForHour(99, 7.f) == A::Work);
+}
+
 int main()
 {
     TestWork();
     TestPurchases();
     TestRelationships();
     TestLongSimulation();
-    std::cout << "PASS: " << Checks << " gameplay assertions (including 10,000 simulation steps)\n";
+    TestCalendar();
+    TestSchedules();
+    std::cout << "PASS: " << Checks << " gameplay assertions (including 34,000 simulation and calendar steps)\n";
 }
