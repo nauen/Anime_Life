@@ -8,7 +8,7 @@ This is the **Unreal Engine C++ vertical slice**, separate from the older browse
 2. Open `Unreal/AnimeLife.uproject` in Unreal Editor and allow Unreal to build the C++ module.
 3. Press **Play**. The built-in Entry map is used; `AAnimeLifeGameMode` creates a basic island from engine primitives during play.
 4. Controls: **WASD** move, **mouse** look, **Space** jump, **Shift** sprint, **E** interact.
-5. Find the workplace near (+1200,+1100) to earn coins; buy a home at (-1200,+1100) for 100 coins and a café at (+1200,-1200) for 160 coins. Four named neighbors wander around their home positions and offer basic interactions.
+5. Find the workplace near (+1200,+1100) to earn coins; buy a home at (-1200,+1100) for 100 coins and a café at (+1200,-1200) for 160 coins. Work costs 20 energy; use the rest marker near (-350,+200) to restore energy. Four named neighbors wander around their home positions and offer basic interactions.
 
 ## What is implemented
 
@@ -19,7 +19,8 @@ This is the **Unreal Engine C++ vertical slice**, separate from the older browse
 - Separate proximity interaction markers for workplace, house and café.
 - Server-side work cooldown (15 seconds) and chat cooldown (20 seconds); sprint speed also set on the server.
 - Owner-only client RPC for successful transactions, insufficient funds, and cooldown feedback.
-- Versioned server-side Unreal SaveGame profiles for standalone sessions or players with a valid online unique ID. Profiles save every 60 seconds and on logout.
+- Server-managed, replicated energy meter (100 max); work consumes 20 energy and a rest spot restores it.
+- Versioned server-side Unreal SaveGame profiles (schema v2, backward-compatible loading of v1 saves) for standalone sessions or players with a valid online unique ID. Profiles save every 60 seconds and on logout.
 - Dedicated-server target configuration.
 - Debug HUD text for controls, coins and nearby interactions.
 
@@ -42,6 +43,10 @@ Unreal's replicated `ACharacter` movement and `ServerInteract` RPC are the start
 5. Add replication relevance, interest management, anti-cheat validation and load tests.
 
 See [Epic's networking overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/networking-overview-for-unreal-engine) and [dedicated server guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine).
+
+## Validation
+
+The GitHub workflow runs `python tools/validate_unreal.py` to check file presence, declared symbols, input mappings and target registration. It is a **static structural check**, not an Unreal build. A local Unreal Editor compile and PIE multiplayer test are required before the code can be called verified.
 
 ## Persistence and security notes
 
