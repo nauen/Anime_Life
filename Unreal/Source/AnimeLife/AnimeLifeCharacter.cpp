@@ -235,7 +235,7 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
     {
         const FString Feedback = GetWorld()->GetTimeSeconds() < InteractionFeedbackUntil
             ? InteractionFeedback : FString();
-        LifeHUD->UpdateStatus(Status, Nearby, Feedback);
+        LifeHUD->UpdateStatus(Status, Nearby, Feedback, Energy);
     }
 }
 
