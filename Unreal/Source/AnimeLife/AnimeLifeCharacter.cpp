@@ -1,4 +1,7 @@
 #include "AnimeLifeCharacter.h"
+#include "AnimeLifeHUD.h"
+#include "Blueprint/UserWidget.h"
+#include "GameFramework/PlayerController.h"
 #include "AnimeLifeNPC.h"
 #include "AnimeLifeWorldState.h"
 #include "AnimeLifeInteractionSpot.h"
@@ -183,7 +186,15 @@ void AAnimeLifeCharacter::ClientInteractionFeedback_Implementation(const FString
 void AAnimeLifeCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (!IsLocallyControlled() || !GEngine) return;
+    if (!IsLocallyControlled()) return;
+    if (!LifeHUD)
+    {
+        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        {
+            LifeHUD = CreateWidget<UAnimeLifeHUD>(PC, UAnimeLifeHUD::StaticClass());
+            if (LifeHUD) LifeHUD->AddToViewport();
+        }
+    }
     FString Nearby = TEXT("Explore the island");
     float BestDistanceSquared = FMath::Square(260.f);
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -217,12 +228,15 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
     const int32 Day = WorldState ? WorldState->DayNumber : 1;
     const float Hour = WorldState ? WorldState->TimeOfDay : 8.f;
     const FString Status = FString::Printf(
-        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Energy: %d | Home: %s | Cafe: %s\nWASD move | Mouse look | Space jump | Shift sprint\n%s"),
+        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Energy: %d | Home: %s | Cafe: %s\nWASD move | Mouse look | Space jump | Shift sprint"),
         Day, FMath::FloorToInt(Hour), FMath::FloorToInt(FMath::Frac(Hour) * 60.f),
-        Coins, Energy, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"), *Nearby);
-    GEngine->AddOnScreenDebugMessage(1001, 0.05f, FColor::Cyan, Status);
-    if (GetWorld()->GetTimeSeconds() < InteractionFeedbackUntil)
-        GEngine->AddOnScreenDebugMessage(1002, 0.05f, FColor::Yellow, InteractionFeedback);
+        Coins, Energy, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"));
+    if (LifeHUD)
+    {
+        const FString Feedback = GetWorld()->GetTimeSeconds() < InteractionFeedbackUntil
+            ? InteractionFeedback : FString();
+        LifeHUD->UpdateStatus(Status, Nearby, Feedback);
+    }
 }
 
 void AAnimeLifeCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
