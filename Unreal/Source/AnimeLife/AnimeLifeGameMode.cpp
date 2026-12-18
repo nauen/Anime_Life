@@ -3,6 +3,13 @@
 #include "AnimeLifeNPC.h"
 #include "AnimeLifeWorldState.h"
 #include "AnimeLifeInteractionSpot.h"
+#include "AnimeLifeSaveGame.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/SecureHash.h"
+#include "TimerManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMeshActor.h"
@@ -31,6 +38,7 @@ void AAnimeLifeGameMode::BeginPlay()
 {
     Super::BeginPlay();
     if (!HasAuthority()) return;
+    GetWorldTimerManager().SetTimer(AutosaveTimer, this, &AAnimeLifeGameMode::SaveOnlinePlayers, 60.f, true);
 
     // Cube dimensions are 100 Unreal units. Island surface is Z=0.
     SpawnBlock(FVector(0, 0, -55), FVector(70, 70, 1));
@@ -90,4 +98,68 @@ void AAnimeLifeGameMode::BeginPlay()
     FActorSpawnParameters LightParams;
     ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector(0, 0, 1800), FRotator(-45, -35, 0), LightParams);
     if (Sun) Sun->SetActorRotation(FRotator(-45, -35, 0));
+}
+
+FString AAnimeLifeGameMode::GetProfileSlot(AController* Controller) const
+{
+    if (!Controller || !Controller->PlayerState) return FString();
+    const FUniqueNetIdRepl& NetId = Controller->PlayerState->GetUniqueId();
+    if (NetId.IsValid())
+    {
+        const FString Id = NetId->ToString();
+        return TEXT("AnimeLife_Player_") + FMD5::HashAnsiString(*Id);
+    }
+    // Never merge anonymous network players into one shared save file.
+    if (GetNetMode() == NM_Standalone) return TEXT("AnimeLife_LocalPlayer");
+    return FString();
+}
+
+void AAnimeLifeGameMode::SavePlayer(AController* Controller)
+{
+    if (!HasAuthority() || !Controller) return;
+    AAnimeLifeCharacter* Character = Cast<AAnimeLifeCharacter>(Controller->GetPawn());
+    const FString Slot = GetProfileSlot(Controller);
+    if (!Character || Slot.IsEmpty()) return;
+    UAnimeLifeSaveGame* Save = Cast<UAnimeLifeSaveGame>(
+        UGameplayStatics::CreateSaveGameObject(UAnimeLifeSaveGame::StaticClass()));
+    if (!Save) return;
+    Save->Coins = Character->Coins;
+    Save->bOwnsHome = Character->bOwnsHome;
+    Save->bOwnsCafe = Character->bOwnsCafe;
+    if (!UGameplayStatics::SaveGameToSlot(Save, Slot, 0))
+        UE_LOG(LogTemp, Warning, TEXT("AnimeLife: failed to save profile %s"), *Slot);
+}
+
+void AAnimeLifeGameMode::LoadPlayer(APlayerController* Controller)
+{
+    if (!HasAuthority() || !Controller) return;
+    AAnimeLifeCharacter* Character = Cast<AAnimeLifeCharacter>(Controller->GetPawn());
+    const FString Slot = GetProfileSlot(Controller);
+    if (!Character || Slot.IsEmpty()) return;
+    const UAnimeLifeSaveGame* Save = Cast<UAnimeLifeSaveGame>(
+        UGameplayStatics::LoadGameFromSlot(Slot, 0));
+    if (!Save || Save->SchemaVersion != 1) return;
+    Character->Coins = FMath::Clamp(Save->Coins, 0, 100000000);
+    Character->bOwnsHome = Save->bOwnsHome;
+    Character->bOwnsCafe = Save->bOwnsCafe;
+}
+
+void AAnimeLifeGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
+{
+    Super::HandleStartingNewPlayer_Implementation(NewPlayer);
+    LoadPlayer(NewPlayer);
+}
+
+void AAnimeLifeGameMode::Logout(AController* Exiting)
+{
+    SavePlayer(Exiting);
+    Super::Logout(Exiting);
+}
+
+void AAnimeLifeGameMode::SaveOnlinePlayers()
+{
+    if (!HasAuthority()) return;
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+        if (APlayerController* Controller = It->Get())
+            SavePlayer(Controller);
 }
