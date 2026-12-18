@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anime Life — First Dawn</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101c35;color:#f8f6ff;font:15px system-ui,sans-serif}header{padding:12px 20px;background:#1a2b49;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:21px;margin:0;color:#ffe4a0}button,input,select{font:inherit;border:0;border-radius:9px;padding:9px}button{background:#ffb6ca;color:#34213b;cursor:pointer;font-weight:700}button:hover{background:#ffdae5}main{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:14px;padding:14px;max-width:1450px;margin:auto}canvas{width:100%;height:auto;aspect-ratio:16/10;display:block;border:3px solid #e8c9ff;border-radius:15px;background:#88d5b6}aside{background:#203453;border-radius:15px;padding:16px;max-height:calc(100vh - 100px);overflow:auto}h2{font-size:18px;margin:8px 0}p{line-height:1.5}.muted{color:#c1cde0}.actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.actions button{font-size:13px}#log{background:#14233b;padding:12px;border-radius:10px;min-height:110px;white-space:pre-line}#stats{line-height:1.9}kbd{background:#344968;border-radius:4px;padding:2px 5px}label{display:block;margin:10px 0 4px}input,select{width:100%;background:#e8f0ff;color:#152541}#touch{display:none;position:absolute;bottom:15px;left:15px;grid-template-columns:repeat(3,45px);gap:4px}#touch button{padding:10px}.stage{position:relative}@media(max-width:850px){main{grid-template-columns:1fr}aside{max-height:none}#touch{display:grid}}
+</style></head><body><header><h1>🌸 Anime Life · First Dawn</h1><span>Sunhaven Island · Offline prototype · Autosaved</span><button id="reset">New Life</button></header>
+<main><div class="stage"><canvas id="world" width="960" height="600" aria-label="Playable island world"></canvas><div id="touch"><span></span><button data-move="up">↑</button><span></span><button data-move="left">←</button><button data-move="down">↓</button><button data-move="right">→</button></div></div>
+<aside><h2 id="welcome">Welcome to Sunhaven</h2><p class="muted">Explore a coastal village, meet neighbors, work, create a home and start a small business. Your choices are yours.</p><div id="stats"></div><label for="name">Character name</label><input id="name" maxlength="24"><label for="style">Outfit</label><select id="style"><option value="#f47eae">Sakura pink</option><option value="#6d8dff">Ocean blue</option><option value="#a57ce7">Lavender</option><option value="#f4b65e">Sunshine</option></select><h2>Life actions</h2><div class="actions"><button id="talk">Talk · E</button><button id="work">Work · J</button><button id="home">Build home · H</button><button id="business">Open café · B</button><button id="rest">Rest · R</button><button id="festival">Festival · F</button></div><h2>Journal</h2><div id="log" role="status" aria-live="polite"></div><p class="muted">Move with <kbd>WASD</kbd> or <kbd>↑↓←→</kbd>. Approach people or locations to interact. This is a local single-player vertical slice, not yet an online MMORPG.</p></aside></main>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d'),W=960,H=600;
+const buildings=[{x:170,y:175,w:115,h:88,name:'Town Hall',roof:'#f7a3a8'},{x:430,y:125,w:125,h:95,name:'University',roof:'#a78ee4'},{x:695,y:185,w:130,h:90,name:'Market',roof:'#f6c575'},{x:340,y:365,w:125,h:88,name:'Available Lot',roof:'#a7c7b1'}];
+const npcs=[{name:'Mika',role:'Artist',x:280,y:290,color:'#e18fce',line:'I paint the sunset every evening. The colors never repeat!'},{name:'Ren',role:'Student',x:580,y:270,color:'#7b94ee',line:'The university welcomes curious minds, not just students.'},{name:'Aoi',role:'Surfer',x:760,y:420,color:'#f5ad6a',line:'The ocean is perfect today. We should start a surf club!'},{name:'Hana',role:'Gardener',x:235,y:460,color:'#8ec9a3',line:'A village grows when people care for each other.'}];
+const initial=()=>({name:'Traveler',style:'#f47eae',x:480,y:320,coins:120,energy:100,day:1,time:8,home:false,business:false,friends:{},messages:['Welcome to Sunhaven! Explore and create your own story.']});
+let state;try{state={...initial(),...JSON.parse(localStorage.getItem('anime-life-save')||'{}')}}catch{state=initial()}
+const keys=new Set(),$=id=>document.getElementById(id);
+$('name').value=state.name;$('style').value=state.style;
+function save(){localStorage.setItem('anime-life-save',JSON.stringify(state))}
+function log(msg){state.messages.unshift('Day '+state.day+' · '+msg);state.messages=state.messages.slice(0,6);$('log').textContent=state.messages.join('\n\n');save()}
+function advance(hours=1){state.time+=hours;while(state.time>=24){state.time-=24;state.day++}state.energy=Math.max(0,Math.min(100,state.energy));refresh();save()}
+function refresh(){$('welcome').textContent='🌸 '+state.name+'’s Life';$('stats').innerHTML='🪙 Coins: <b>'+state.coins+'</b><br>💗 Energy: <b>'+Math.round(state.energy)+'/100</b><br>☀️ Day '+state.day+' · '+String(Math.floor(state.time)).padStart(2,'0')+':00<br>🏡 Home: '+(state.home?'Owned':'Not yet')+'<br>☕ Café: '+(state.business?'Open':'Not yet')+'<br>🤝 Friends: '+Object.keys(state.friends).length;$('log').textContent=state.messages.join('\n\n')}
+function distance(x,y){return Math.hypot(state.x-x,state.y-y)}
+function nearbyNPC(){return npcs.find(n=>distance(n.x,n.y)<85)}
+function nearLot(){return distance(402,420)<115}
+function act(type){if(type==='talk'){const n=nearbyNPC();if(!n)return log('Walk closer to a neighbor to talk.');state.friends[n.name]=(state.friends[n.name]||0)+1;log(n.name+' ('+n.role+'): “'+n.line+'” Friendship '+state.friends[n.name]);advance(.5)}
+if(type==='work'){if(state.energy<15)return log('You need to rest before working.');const pay=state.business?65:35;state.coins+=pay;state.energy-=15;log('You spent time '+(state.business?'running your café':'helping the village')+' and earned '+pay+' coins.');advance(3)}
+if(type==='home'){if(state.home)return log('Your cozy home is already here.');if(!nearLot())return log('Visit the Available Lot to build your home.');if(state.coins<100)return log('A small home costs 100 coins.');state.coins-=100;state.home=true;log('You built your first home! The island feels more like yours.');advance(4)}
+if(type==='business'){if(state.business)return log('Your café is already open! Work to earn café income.');if(!nearLot())return log('Visit the Available Lot to open your café.');if(state.coins<160)return log('Opening a café costs 160 coins.');state.coins-=160;state.business=true;log('Your little café is open. Sunhaven has a new gathering place!');advance(5)}
+if(type==='rest'){state.energy=100;log(state.home?'You slept peacefully in your own home.':'You rested at the village guesthouse.');advance(8)}
+if(type==='festival'){if(state.coins<10)return log('The lantern festival needs 10 coins for supplies.');state.coins-=10;state.energy=Math.min(100,state.energy+15);for(const n of npcs)state.friends[n.name]=(state.friends[n.name]||0)+1;log('You hosted a lantern festival! Everyone gathered under the stars.');advance(3)}
+refresh()}
+for(const a of ['talk','work','home','business','rest','festival'])$(a).onclick=()=>act(a);
+$('name').oninput=e=>{state.name=e.target.value.slice(0,24)||'Traveler';refresh();save()};
+$('style').onchange=e=>{state.style=e.target.value;save()};
+$('reset').onclick=()=>{if(confirm('Start a new life? This clears your local save.')){state=initial();$('name').value=state.name;$('style').value=state.style;refresh();save()}};
+const actions={e:'talk',j:'work',h:'home',b:'business',r:'rest',f:'festival'};
+window.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys.add(k);if(!e.repeat&&actions[k])act(actions[k])});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
+document.querySelectorAll('[data-move]').forEach(b=>{const k=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k)});for(const event of ['pointerup','pointercancel','pointerleave'])b.addEventListener(event,()=>keys.delete(k))});
+function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function text(t,x,y,size=14,color='#27364a'){ctx.fillStyle=color;ctx.font='bold '+size+'px system-ui';ctx.textAlign='center';ctx.fillText(t,x,y)}
+function character(x,y,color,name){ctx.fillStyle='#455a6b55';ctx.beginPath();ctx.ellipse(x,y+15,17,7,0,0,Math.PI*2);ctx.fill();circle(x,y-16,14,'#ffe0c5');circle(x,y-23,15,color);ctx.fillStyle=color;ctx.fillRect(x-11,y-5,22,25);circle(x-5,y-16,2,'#30304c');circle(x+5,y-16,2,'#30304c');text(name,x,y-43,13)}
+function draw(time){const t=time/1000;ctx.clearRect(0,0,W,H);ctx.fillStyle='#a5d9a1';ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#f9e7b5';ctx.fillRect(0,490,W,110);ctx.fillStyle='#55bed4';ctx.fillRect(0,540,W,60);
+for(let i=0;i<30;i++){const x=i*37+Math.sin(t+i)*4;ctx.strokeStyle='#e2ffff88';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,555+(i%3)*12);ctx.lineTo(x+19,555+(i%3)*12);ctx.stroke()}
+ctx.fillStyle='#dfcbb5';ctx.fillRect(0,300,W,42);ctx.fillRect(480,70,43,430);ctx.fillRect(0,480,W,18);
+for(let i=0;i<26;i++){const x=(i*173+42)%W,y=(i*97+53)%480;if((x>130&&x<850&&y>115&&y<470)||x>900)continue;circle(x,y,20,'#5baf82');circle(x-8,y-7,14,'#72c593');circle(x+9,y-6,13,'#83cf98');circle(x,y+12,3,'#765c54')}
+for(const b of buildings){ctx.fillStyle='#6b849055';ctx.fillRect(b.x+7,b.y+12,b.w,b.h);ctx.fillStyle='#fff0d9';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle=b.roof;ctx.beginPath();ctx.moveTo(b.x-10,b.y+12);ctx.lineTo(b.x+b.w/2,b.y-34);ctx.lineTo(b.x+b.w+10,b.y+12);ctx.closePath();ctx.fill();ctx.fillStyle='#87b5cf';ctx.fillRect(b.x+17,b.y+30,22,24);ctx.fillRect(b.x+b.w-39,b.y+30,22,24);ctx.fillStyle='#a47672';ctx.fillRect(b.x+b.w/2-13,b.y+b.h-32,26,32);text(b.name,b.x+b.w/2,b.y+b.h+19,14)}
+if(state.home){ctx.fillStyle='#f5c2c7';ctx.fillRect(285,390,48,50);text('🏡',309,414,28)}
+if(state.business){ctx.fillStyle='#ffe2a6';ctx.fillRect(470,387,55,49);text('☕',497,415,27)}
+for(const n of npcs){const bob=Math.sin(t*.8+n.x)*5;character(n.x+Math.sin(t*.3+n.y)*8,n.y+bob,n.color,n.name)}
+character(state.x,state.y+Math.sin(t*5)*2,state.style,state.name);
+const shade=Math.max(0,Math.min(.38,(Math.abs(state.time-12)-6)/20));ctx.fillStyle='rgba(25,32,89,'+shade+')';ctx.fillRect(0,0,W,H);
+text('SUNHAVEN ISLAND  ·  A life of your own',480,33,19,'#24445c');
+const n=nearbyNPC();if(n)text('Press E to talk to '+n.name,480,572,17,'#193d57');else if(nearLot())text('Press H to build a home or B to open a café',480,572,16,'#193d57');
+}
+let last=0,saveAt=0;function frame(ts){const dt=Math.min((ts-last)/1000||0,.05);last=ts;let dx=0,dy=0;if(keys.has('a')||keys.has('arrowleft')||keys.has('left'))dx--;if(keys.has('d')||keys.has('arrowright')||keys.has('right'))dx++;if(keys.has('w')||keys.has('arrowup')||keys.has('up'))dy--;if(keys.has('s')||keys.has('arrowdown')||keys.has('down'))dy++;if(dx||dy){const l=Math.hypot(dx,dy);state.x=Math.max(25,Math.min(W-25,state.x+dx/l*190*dt));state.y=Math.max(65,Math.min(H-25,state.y+dy/l*190*dt));state.time+=dt*.012;if(state.time>=24){state.time-=24;state.day++}}if(ts-saveAt>4000){saveAt=ts;save()}draw(ts);requestAnimationFrame(frame)}refresh();requestAnimationFrame(frame);
+})();
+</script></body></html>
