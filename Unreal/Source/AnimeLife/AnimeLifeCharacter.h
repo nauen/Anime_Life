@@ -21,6 +21,9 @@ public:
     int32 Coins = 120;
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
+    int32 Energy = 100;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
     bool bOwnsHome = false;
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
