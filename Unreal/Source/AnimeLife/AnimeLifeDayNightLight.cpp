@@ -1,6 +1,7 @@
 #include "AnimeLifeDayNightLight.h"
 #include "AnimeLifeWorldState.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/SceneComponent.h"
 #include "Engine/World.h"
 
 AAnimeLifeDayNightLight::AAnimeLifeDayNightLight()
