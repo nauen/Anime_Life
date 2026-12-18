@@ -2,6 +2,7 @@
 #include "AnimeLifeCharacter.h"
 #include "AnimeLifeNPC.h"
 #include "AnimeLifeWorldState.h"
+#include "AnimeLifeDayNightLight.h"
 #include "AnimeLifeInteractionSpot.h"
 #include "AnimeLifeSaveGame.h"
 #include "GameFramework/PlayerController.h"
@@ -101,9 +102,7 @@ void AAnimeLifeGameMode::BeginPlay()
         if (Marker) Marker->SpotType = Spot.Type;
     }
 
-    FActorSpawnParameters LightParams;
-    ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector(0, 0, 1800), FRotator(-45, -35, 0), LightParams);
-    if (Sun) Sun->SetActorRotation(FRotator(-45, -35, 0));
+    GetWorld()->SpawnActor<AAnimeLifeDayNightLight>(FVector(0, 0, 1800), FRotator::ZeroRotator);
 }
 
 FString AAnimeLifeGameMode::GetProfileSlot(AController* Controller) const
