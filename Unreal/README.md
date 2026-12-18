@@ -68,7 +68,7 @@ $env:UE_ENGINE_ROOT = "C:\Program Files\Epic Games\UE_5.5"
 .\tools\build_unreal.ps1 -Target Editor -Platform Win64
 ```
 
-Run those commands from the **repository root**. On a source-built Linux Unreal installation, set `UE_ENGINE_ROOT` to that engine root and use `-Platform Linux`. The build helper exits with an error on compiler failure. After a successful build, open `Unreal/AnimeLife.uproject` in the editor and run Play In Editor. Use at least two players in PIE to check that interaction marker types, NPC state and world time match between clients. The spawn point is created in `StartPlay` before the parent implementation begins play.
+Run those commands from the **repository root**. On a source-built Linux Unreal installation, set `UE_ENGINE_ROOT` to that engine root and use `-Platform Linux`. The build helper exits with an error on compiler failure. After a successful build, open `Unreal/AnimeLife.uproject` in the editor and run Play In Editor. Use at least two players in PIE to check that interaction marker types, NPC state and world time match between clients. The spawn point is created in `StartPlay` before the parent implementation begins play. Runtime buildings now use a dedicated replicated block class whose mesh is assigned in the constructor, so clients can instantiate the same mesh without relying on a server-only component mutation.
 
 ## Technical safety checks
 
