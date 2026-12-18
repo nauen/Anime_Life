@@ -11,6 +11,7 @@ class ANIMELIFE_API AAnimeLifeGameMode : public AGameModeBase
 public:
     AAnimeLifeGameMode();
     virtual void BeginPlay() override;
+    virtual void StartPlay() override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
 private:
