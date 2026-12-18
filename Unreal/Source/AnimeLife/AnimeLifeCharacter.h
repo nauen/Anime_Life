@@ -52,6 +52,7 @@ private:
 
     float LastWorkTime = -1000.f;
     float LastChatTime = -1000.f;
+    float LastInteractionRequestTime = -1000.f;
 
     UFUNCTION(Server, Reliable)
     void ServerInteract();
