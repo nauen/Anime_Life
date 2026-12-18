@@ -2,6 +2,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Net/UnrealNetwork.h"
 
 AAnimeLifeInteractionSpot::AAnimeLifeInteractionSpot()
 {
@@ -15,4 +16,10 @@ AAnimeLifeInteractionSpot::AAnimeLifeInteractionSpot()
     Marker->SetRelativeScale3D(FVector(0.35f, 0.35f, 1.3f));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     if (Cylinder.Succeeded()) Marker->SetStaticMesh(Cylinder.Object);
+}
+
+void AAnimeLifeInteractionSpot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AAnimeLifeInteractionSpot, SpotType);
 }
