@@ -56,3 +56,20 @@ Standalone mode stores one local profile in Unreal's SaveGame directory. On a ne
 ## Current graphics
 
 The day/night cycle rotates a directional light and adjusts its intensity/color. The Entry map does not yet include a complete sky atmosphere, skylight, post-process volume or authored anime materials. At night, the scene may be very dark. A real visual pass requires an Unreal Editor test and a proper level with sky/ambient lighting and cel-shaded assets.
+
+## Reproducible local build (Unreal Engine 5.5)
+
+A build requires a locally installed Unreal Engine 5.5 toolchain; GitHub's lightweight Python CI cannot compile the game.
+
+On Windows PowerShell, with Unreal installed in the standard Epic Launcher directory:
+
+```powershell
+$env:UE_ENGINE_ROOT = "C:\Program Files\Epic Games\UE_5.5"
+.\tools\build_unreal.ps1 -Target Editor -Platform Win64
+```
+
+Run those commands from the **repository root**. On a source-built Linux Unreal installation, set `UE_ENGINE_ROOT` to that engine root and use `-Platform Linux`. The build helper exits with an error on compiler failure. After a successful build, open `Unreal/AnimeLife.uproject` in the editor and run Play In Editor. Use at least two players in PIE to check that interaction marker types, NPC state and world time match between clients. The spawn point is created in `StartPlay` before the parent implementation begins play.
+
+## Technical safety checks
+
+The server limits interaction requests to one every 0.2 seconds per player and caps currency at 100 million coins. This is only elementary abuse protection, not production anti-cheat. The save system still uses synchronous disk I/O, and no authenticated online service is configured by default.
