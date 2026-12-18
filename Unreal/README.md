@@ -73,3 +73,9 @@ Run those commands from the **repository root**. On a source-built Linux Unreal 
 ## Technical safety checks
 
 The server limits interaction requests to one every 0.2 seconds per player and caps currency at 100 million coins. This is only elementary abuse protection, not production anti-cheat. The save system still uses synchronous disk I/O, and no authenticated online service is configured by default.
+
+## Runtime UMG HUD
+
+The player pawn now creates a native `UAnimeLifeHUD` widget for its locally controlled player controller. It displays the replicated day/time, coins, energy, owned properties, nearby interaction prompt, recent server-confirmed feedback, and an energy progress bar. No UMG Blueprint assets are required. The widget is removed when the pawn ends play.
+
+The HUD is a first functional UI pass: its fixed 440×150 layout is not yet responsive, localized, gamepad-navigable or art-directed. It replaces the prior on-screen debug messages; game logic and purchases remain server-authoritative.
