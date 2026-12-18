@@ -1,4 +1,5 @@
 #include "AnimeLifeNPC.h"
+#include "AnimeLifeWorldState.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
@@ -51,6 +52,10 @@ void AAnimeLifeNPC::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (!HasAuthority()) return;
+    const AAnimeLifeWorldState* State = GetWorld()->GetGameState<AAnimeLifeWorldState>();
+    const float Hour = State ? State->TimeOfDay : 12.f;
+    bSleeping = Hour >= 22.f || Hour < 7.f;
+    if (bSleeping) return;
     if (WaitRemaining > 0.f)
     {
         WaitRemaining -= DeltaSeconds;
@@ -74,4 +79,5 @@ void AAnimeLifeNPC::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AAnimeLifeNPC, DisplayName);
     DOREPLIFETIME(AAnimeLifeNPC, Occupation);
+    DOREPLIFETIME(AAnimeLifeNPC, bSleeping);
 }
