@@ -1,4 +1,7 @@
 #include "AnimeLifeCharacter.h"
+#include "AnimeLifeNPC.h"
+#include "AnimeLifeWorldState.h"
+#include "AnimeLifeInteractionSpot.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -64,8 +67,20 @@ void AAnimeLifeCharacter::MoveRight(float Value)
 
 void AAnimeLifeCharacter::Turn(float Value) { AddControllerYawInput(Value); }
 void AAnimeLifeCharacter::LookUp(float Value) { AddControllerPitchInput(Value); }
-void AAnimeLifeCharacter::StartSprint() { GetCharacterMovement()->MaxWalkSpeed = 720.f; }
-void AAnimeLifeCharacter::StopSprint() { GetCharacterMovement()->MaxWalkSpeed = 450.f; }
+void AAnimeLifeCharacter::StartSprint()
+{
+    GetCharacterMovement()->MaxWalkSpeed = 720.f;
+    if (!HasAuthority()) ServerSetSprinting(true);
+}
+void AAnimeLifeCharacter::StopSprint()
+{
+    GetCharacterMovement()->MaxWalkSpeed = 450.f;
+    if (!HasAuthority()) ServerSetSprinting(false);
+}
+void AAnimeLifeCharacter::ServerSetSprinting_Implementation(bool bSprint)
+{
+    GetCharacterMovement()->MaxWalkSpeed = bSprint ? 720.f : 450.f;
+}
 
 void AAnimeLifeCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
@@ -97,7 +112,8 @@ void AAnimeLifeCharacter::PerformInteraction()
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         AActor* Candidate = *It;
-        if (Candidate == this || Candidate->Tags.IsEmpty()) continue;
+        if (Candidate == this ||
+            (!Candidate->IsA<AAnimeLifeNPC>() && !Candidate->IsA<AAnimeLifeInteractionSpot>())) continue;
         const float DistanceSquared = FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation());
         if (DistanceSquared < BestDistanceSquared)
         {
@@ -107,18 +123,31 @@ void AAnimeLifeCharacter::PerformInteraction()
     }
     if (!Nearest) return;
 
-    if (Nearest->ActorHasTag(TEXT("Work"))) Coins += bOwnsCafe ? 65 : 35;
-    else if (Nearest->ActorHasTag(TEXT("Home")) && !bOwnsHome && Coins >= 100)
+    const float Now = GetWorld()->GetTimeSeconds();
+    if (const AAnimeLifeInteractionSpot* Spot = Cast<AAnimeLifeInteractionSpot>(Nearest))
     {
-        Coins -= 100;
-        bOwnsHome = true;
+        switch (Spot->SpotType)
+        {
+        case EAnimeLifeSpotType::Work:
+            if (Now - LastWorkTime >= 15.f)
+            {
+                Coins += bOwnsCafe ? 65 : 35;
+                LastWorkTime = Now;
+            }
+            break;
+        case EAnimeLifeSpotType::Home:
+            if (!bOwnsHome && Coins >= 100) { Coins -= 100; bOwnsHome = true; }
+            break;
+        case EAnimeLifeSpotType::Cafe:
+            if (!bOwnsCafe && Coins >= 160) { Coins -= 160; bOwnsCafe = true; }
+            break;
+        }
     }
-    else if (Nearest->ActorHasTag(TEXT("Cafe")) && !bOwnsCafe && Coins >= 160)
+    else if (Cast<AAnimeLifeNPC>(Nearest) && Now - LastChatTime >= 20.f)
     {
-        Coins -= 160;
-        bOwnsCafe = true;
+        Coins += 5;
+        LastChatTime = Now;
     }
-    else if (Nearest->ActorHasTag(TEXT("NPC"))) Coins += 5;
 }
 
 void AAnimeLifeCharacter::Tick(float DeltaSeconds)
@@ -130,18 +159,33 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         const AActor* Candidate = *It;
-        if (Candidate == this || Candidate->Tags.IsEmpty()) continue;
+        if (Candidate == this ||
+            (!Candidate->IsA<AAnimeLifeNPC>() && !Candidate->IsA<AAnimeLifeInteractionSpot>())) continue;
         const float DistanceSquared = FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation());
         if (DistanceSquared < BestDistanceSquared)
         {
             BestDistanceSquared = DistanceSquared;
-            if (Candidate->ActorHasTag(TEXT("Work"))) Nearby = TEXT("E: Work (+35 coins, +65 with cafe)");
-            else if (Candidate->ActorHasTag(TEXT("Home"))) Nearby = bOwnsHome ? TEXT("Your home") : TEXT("E: Buy home (100 coins)");
-            else if (Candidate->ActorHasTag(TEXT("Cafe"))) Nearby = bOwnsCafe ? TEXT("Your cafe") : TEXT("E: Buy cafe (160 coins)");
-            else if (Candidate->ActorHasTag(TEXT("NPC"))) Nearby = TEXT("E: Chat with neighbor (+5 coins)");
+            if (const AAnimeLifeInteractionSpot* Spot = Cast<AAnimeLifeInteractionSpot>(Candidate))
+            {
+                switch (Spot->SpotType)
+                {
+                case EAnimeLifeSpotType::Work: Nearby = TEXT("E: Work (+35 coins, +65 with cafe; 15s cooldown)"); break;
+                case EAnimeLifeSpotType::Home: Nearby = bOwnsHome ? TEXT("Your home") : TEXT("E: Buy home (100 coins)"); break;
+                case EAnimeLifeSpotType::Cafe: Nearby = bOwnsCafe ? TEXT("Your cafe") : TEXT("E: Buy cafe (160 coins)"); break;
+                }
+            }
+            else if (const AAnimeLifeNPC* Neighbor = Cast<AAnimeLifeNPC>(Candidate))
+            {
+                Nearby = FString::Printf(TEXT("E: Chat with %s (%s; 20s cooldown)"), *Neighbor->DisplayName, *Neighbor->Occupation);
+            }
         }
     }
-    const FString Status = FString::Printf(TEXT("ANIME LIFE | Coins: %d | Home: %s | Cafe: %s\nWASD move | Mouse look | Space jump | Shift sprint\n%s"),
+    const AAnimeLifeWorldState* WorldState = GetWorld()->GetGameState<AAnimeLifeWorldState>();
+    const int32 Day = WorldState ? WorldState->DayNumber : 1;
+    const float Hour = WorldState ? WorldState->TimeOfDay : 8.f;
+    const FString Status = FString::Printf(
+        TEXT("ANIME LIFE | Day %d | %02d:%02d | Coins: %d | Home: %s | Cafe: %s\\nWASD move | Mouse look | Space jump | Shift sprint\\n%s"),
+        Day, FMath::FloorToInt(Hour), FMath::FloorToInt(FMath::Frac(Hour) * 60.f),
         Coins, bOwnsHome ? TEXT("Yes") : TEXT("No"), bOwnsCafe ? TEXT("Yes") : TEXT("No"), *Nearby);
     GEngine->AddOnScreenDebugMessage(1001, 0.05f, FColor::Cyan, Status);
 }
