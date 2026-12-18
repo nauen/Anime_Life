@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.5",
+  "Category": "Games",
+  "Description": "Anime Life multiplayer life simulation",
+  "Modules": [
+    {
+      "Name": "AnimeLife",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
