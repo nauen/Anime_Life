@@ -10,7 +10,8 @@ enum class EAnimeLifeSpotType : uint8
 {
     Work,
     Home,
-    Cafe
+    Cafe,
+    Rest
 };
 
 UCLASS()
