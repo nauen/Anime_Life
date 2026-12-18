@@ -159,6 +159,8 @@ void AAnimeLifeCharacter::PerformInteraction()
             break;
         }
     }
+    else if (const AAnimeLifeNPC* Neighbor = Cast<AAnimeLifeNPC>(Nearest); Neighbor && Neighbor->bSleeping)
+        ClientInteractionFeedback(TEXT("Your neighbor is sleeping. Come back after 07:00."));
     else if (Cast<AAnimeLifeNPC>(Nearest) && Now - LastChatTime >= 20.f)
     {
         Coins += 5;
@@ -202,7 +204,9 @@ void AAnimeLifeCharacter::Tick(float DeltaSeconds)
             }
             else if (const AAnimeLifeNPC* Neighbor = Cast<AAnimeLifeNPC>(Candidate))
             {
-                Nearby = FString::Printf(TEXT("E: Chat with %s (%s; 20s cooldown)"), *Neighbor->DisplayName, *Neighbor->Occupation);
+                Nearby = Neighbor->bSleeping
+                    ? FString::Printf(TEXT("%s is sleeping (07:00-22:00 awake)"), *Neighbor->DisplayName)
+                    : FString::Printf(TEXT("E: Chat with %s (%s; 20s cooldown)"), *Neighbor->DisplayName, *Neighbor->Occupation);
             }
         }
     }
