@@ -37,14 +37,21 @@ void AAnimeLifeGameMode::SpawnBlock(const FVector& Position, const FVector& Scal
     Block->SetReplicateMovement(false);
 }
 
+void AAnimeLifeGameMode::StartPlay()
+{
+    if (HasAuthority())
+    {
+        // Create the spawn point before StartPlay begins actors' BeginPlay.
+        GetWorld()->SpawnActor<APlayerStart>(FVector(0, 0, 120), FRotator::ZeroRotator);
+    }
+    Super::StartPlay();
+}
+
 void AAnimeLifeGameMode::BeginPlay()
 {
     Super::BeginPlay();
     if (!HasAuthority()) return;
     GetWorldTimerManager().SetTimer(AutosaveTimer, this, &AAnimeLifeGameMode::SaveOnlinePlayers, 60.f, true);
-
-    // The engine Entry map has no authored PlayerStart.
-    GetWorld()->SpawnActor<APlayerStart>(FVector(0, 0, 120), FRotator::ZeroRotator);
 
     // Cube dimensions are 100 Unreal units. Island surface is Z=0.
     SpawnBlock(FVector(0, 0, -55), FVector(70, 70, 1));
