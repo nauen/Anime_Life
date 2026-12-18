@@ -9,7 +9,10 @@ class ANIMELIFE_API UAnimeLifeSaveGame : public USaveGame
     GENERATED_BODY()
 public:
     UPROPERTY(SaveGame)
-    int32 SchemaVersion = 1;
+    int32 SchemaVersion = 2;
+
+    UPROPERTY(SaveGame)
+    int32 Energy = 100;
 
     UPROPERTY(SaveGame)
     int32 Coins = 120;
