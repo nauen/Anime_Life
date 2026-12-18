@@ -54,4 +54,10 @@ private:
     void ServerInteract();
 
     void PerformInteraction();
+
+    UFUNCTION(Client, Reliable)
+    void ClientInteractionFeedback(const FString& Message);
+
+    FString InteractionFeedback;
+    float InteractionFeedbackUntil = 0.f;
 };
