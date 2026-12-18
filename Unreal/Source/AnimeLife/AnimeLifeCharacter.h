@@ -15,6 +15,7 @@ class ANIMELIFE_API AAnimeLifeCharacter : public ACharacter
 public:
     AAnimeLifeCharacter();
     virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
