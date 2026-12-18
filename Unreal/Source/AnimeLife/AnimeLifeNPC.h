@@ -27,6 +27,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Life")
     float WalkingSpeed = 85.f;
 
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Life")
+    bool bSleeping = false;
+
 private:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Body;
