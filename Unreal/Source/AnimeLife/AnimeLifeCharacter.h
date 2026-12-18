@@ -6,6 +6,7 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UAnimeLifeHUD;
 
 UCLASS()
 class ANIMELIFE_API AAnimeLifeCharacter : public ACharacter
@@ -38,6 +39,9 @@ private:
     TObjectPtr<UStaticMeshComponent> BodyMesh;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> HeadMesh;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimeLifeHUD> LifeHUD;
 
     void MoveForward(float Value);
     void MoveRight(float Value);
